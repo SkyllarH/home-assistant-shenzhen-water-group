@@ -1,0 +1,14 @@
+{
+  "domain": "shenzhen_water_group",
+  "name": "深圳水务",
+  "version": "1.0.1",
+  "config_flow": true,
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "cryptography>=44.0.0"
+  ],
+  "codeowners": [],
+  "dependencies": [
+    "recorder"
+  ]
+}
