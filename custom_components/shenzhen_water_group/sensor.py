@@ -173,7 +173,12 @@ class WaterDailyUsageSensor(WaterSensor):
     @property
     def extra_state_attributes(self):
         calendar = (self.coordinator.data or {}).get("calendar", {})
-        return {"date": self.latest_day[0], "calendar_status": calendar.get("status")}
+        return {
+            "date": self.latest_day[0],
+            "calendar_status": calendar.get("status"),
+            "statistic_id": self.coordinator.data.get("daily_statistic_id"),
+            "statistics_status": self.coordinator.data.get("daily_statistics_status"),
+        }
 
 
 class WaterReadingDateSensor(WaterSensor):

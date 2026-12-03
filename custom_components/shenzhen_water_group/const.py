@@ -11,3 +11,4 @@ DEFAULT_DETAIL_PERIODS = 60
 BILLING_START_DATE = "billing_start_date"
 STARTING_METER_READING = "starting_meter_reading"
 DEFAULT_IMPORT_HISTORY = True
+IMPORT_DAILY = "import_daily"

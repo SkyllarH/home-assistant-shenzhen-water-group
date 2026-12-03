@@ -21,11 +21,12 @@ from .const import (
     DEFAULT_REFRESH_HOURS,
     DETAIL_PERIODS,
     DOMAIN,
+    IMPORT_DAILY,
     IMPORT_HISTORY,
     REFRESH_HOURS,
     STARTING_METER_READING,
 )
-from .statistics import SHENZHEN_TZ, BillingStatistics
+from .statistics import SHENZHEN_TZ, BillingStatistics, DailyWaterStatistics
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor", "button"]
@@ -61,6 +62,9 @@ class WaterCoordinator(DataUpdateCoordinator):
             hass, entry.entry_id, entry.options.get(BILLING_START_DATE),
             import_history=entry.options.get(IMPORT_HISTORY, DEFAULT_IMPORT_HISTORY),
         )
+        self.daily_statistics = (
+            DailyWaterStatistics(hass, entry.entry_id) if entry.options.get(IMPORT_DAILY) else None
+        )
         self.last_success = None
 
     async def _async_update_data(self):
@@ -78,10 +82,17 @@ class WaterCoordinator(DataUpdateCoordinator):
             )
             self.session_config = self.entry.data
         self.last_success = dt_util.utcnow()
+        data["last_refresh"] = self.last_success.isoformat()
+        today = self.last_success.astimezone(SHENZHEN_TZ).date()
         data["calendar"] = await self.client.refresh_calendar(
-            self.last_success.astimezone(SHENZHEN_TZ).date(),
+            today,
             (self.data or {}).get("calendar"),
         )
+        if self.daily_statistics is not None:
+            data["daily_statistic_id"] = self.daily_statistics.statistic_id
+            data["daily_statistics_status"] = await self.daily_statistics.async_update(
+                data["calendar"], today.isoformat()
+            )
         # Keep compatibility with clients that read the existing bills attribute.
         data["statistics_status"] = await self.statistics.async_update(data["bills"])
         data["statistic_id"] = (

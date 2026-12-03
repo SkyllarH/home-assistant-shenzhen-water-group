@@ -26,6 +26,7 @@ from .const import (
     DETAIL_PERIODS,
     DOMAIN,
     ENABLE_METER,
+    IMPORT_DAILY,
     IMPORT_HISTORY,
     REFRESH_HOURS,
     SESSION_TOOL_URL,
@@ -158,6 +159,7 @@ class WaterOptionsFlow(config_entries.OptionsFlowWithReload):
             vol.Required(DETAIL_PERIODS, default=options.get(DETAIL_PERIODS, DEFAULT_DETAIL_PERIODS)):
                 vol.All(int, vol.Range(min=1, max=60)),
             vol.Required(ENABLE_METER, default=options.get(ENABLE_METER, False)): bool,
+            vol.Required(IMPORT_DAILY, default=options.get(IMPORT_DAILY, False)): bool,
             vol.Required(IMPORT_HISTORY, default=options.get(IMPORT_HISTORY, DEFAULT_IMPORT_HISTORY)): bool,
             **tracking_schema(options),
         })

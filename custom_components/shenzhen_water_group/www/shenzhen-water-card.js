@@ -6,31 +6,35 @@
 
   const styles = `
     [hidden] { display: none !important; }
-    ha-card { padding: 16px; color: var(--primary-text-color); }
-    header, .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    ha-card { padding: 20px; overflow: hidden; color: var(--primary-text-color); }
+    header, footer, .section-head, .balance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .identity { display: flex; align-items: center; gap: 10px; }
-    .identity img { width: 38px; height: 38px; border-radius: 9px; }
+    .identity img { width: 38px; height: 38px; object-fit: contain; }
     h2, h3, p { margin: 0; }
-    h2 { font-size: 17px; line-height: 1.3; }
+    h2 { font-size: 20px; line-height: 1.2; }
     h3 { font-size: 14px; font-weight: 650; }
     .muted, .metric span { color: var(--secondary-text-color); font-size: 12px; }
-    .status { color: var(--secondary-text-color); background: var(--secondary-background-color); border-radius: 20px; padding: 3px 9px; font-size: 12px; }
-    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 14px; }
-    .metric, .panel { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px; }
-    .metric strong { display: block; margin-top: 3px; font-size: 17px; overflow-wrap: anywhere; }
-    .panel { margin-top: 12px; }
+    .balance { margin-top: 18px; padding: 16px; border-radius: 14px; background: color-mix(in srgb, var(--primary-color) 11%, var(--card-background-color)); }
+    .amount { font-size: clamp(23px, 5vw, 32px); line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+    .status { border-radius: 100px; font-size: 12px; font-weight: 600; padding: 4px 9px; text-align: center; background: var(--card-background-color); }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 16px 0; }
+    .panel { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px; }
+    .metric strong { display: block; margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+    .panel { margin-top: 16px; }
+    .trend { border: 0; border-top: 1px solid var(--divider-color); border-radius: 0; padding: 13px 0 0; }
     select { padding: 4px; max-width: 100%; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; }
     .scroll { overflow-x: auto; margin-block: 8px; }
     .bars { min-width: 28rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 3px; }
     .day { cursor: pointer; border: 0; background: none; padding: 0; color: var(--secondary-text-color); display: grid; grid-template-rows: 64px auto; align-items: end; gap: 4px; text-align: center; font-size: 9px; }
-    .bar { display: block; margin: 0 13%; border-radius: 3px 3px 1px 1px; background: var(--info-color, #168bc0); }
+    .bar { display: block; margin: 0 13%; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--primary-color) 52%, var(--card-background-color)); }
     .missing { background: var(--divider-color); }
     summary { cursor: pointer; font-weight: 650; }
     .bill { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 12px; padding: 9px 0; border-bottom: 1px solid var(--divider-color); }
     .bill:last-child { border: 0; }
     .bill h3, .bill .reading { grid-column: 1 / -1; }
     .bill p { font-size: 13px; }
-    footer { margin-top: 12px; }
+    footer { margin-top: 15px; flex-wrap: wrap; }
+    footer button { font: inherit; color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: 10px; padding: 7px 10px; background: var(--card-background-color); cursor: pointer; }
     @media (max-width: 340px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
   `;
 
@@ -60,6 +64,7 @@
   }
 
   class ShenzhenWaterCard extends HTMLElement {
+    static currentLayout = true;
     constructor() {
       super();
       this.attachShadow({ mode: "open" });
@@ -114,8 +119,7 @@
       identity.append(icon, title);
       header.append(identity);
       const ready = entity && entity.state !== "unavailable";
-      header.append(node("span", "status",
-        !selected ? "请选择户号" : !ready ? "数据暂不可用" : latest?.status || "账单"));
+      if (selected && !ready) header.append(node("span", "status", "数据暂不可用"));
       card.append(header);
       if (!this.config.entity && accounts.length > 1) {
         const selector = entitySelect(accounts.map(([id, state]) =>
@@ -132,27 +136,57 @@
       }
 
       if (ready) {
+        const balance = node("div", "balance");
+        const balanceRow = node("div", "balance-row");
+        balanceRow.append(node("b", "amount", format(latest?.due, "元")));
+        if (latest?.status) balanceRow.append(node("span", "status", latest.status));
+        balance.append(node("small", "muted", "当前待缴"), balanceRow);
         const metrics = node("div", "metrics");
         for (const [label, value] of [
-          ["当前应缴", format(latest?.due, "元")],
-          ["账期用水", format(latest?.cubicMeters, "m³")],
-          ["账单合计", format(latest?.totalCost, "元")],
+          ["最近一期用水", format(latest?.cubicMeters, "m³")],
+          ["最近一期水费", format(latest?.totalCost, "元")],
+          ["累计已出账用水", format(attributes.billing_cumulative_volume, "m³")],
         ]) {
           const metric = node("div", "metric");
           metric.append(node("span", "", label), node("strong", "", value));
           metrics.append(metric);
         }
-        card.append(metrics, this.calendar(attributes.calendar), this.bills(bills));
+        card.append(balance, metrics, this.calendar(attributes.calendar), this.bills(bills));
       }
-      if (refresh && Number.isFinite(Date.parse(refresh.state))) {
-        card.append(node("footer", "muted",
-          "最近成功刷新 · " + new Date(refresh.state).toLocaleString(this._hass.language)));
+      const refreshed = refresh?.state || attributes.last_refresh;
+      const device = this._hass.entities?.[selected]?.device_id;
+      const refreshButton = device && Object.entries(this._hass.entities).find(([id, entry]) =>
+        id.startsWith("button.") && entry.device_id === device && entry.platform === "shenzhen_water_group" &&
+        this._hass.states[id] && this._hass.states[id].state !== "unavailable"
+      )?.[0];
+      const footer = node("footer", "muted");
+      if (Number.isFinite(Date.parse(refreshed))) footer.append(node("small", "",
+        "上次成功刷新 · " + new Date(refreshed).toLocaleString(this._hass.language)));
+      if (refreshButton) {
+        const button = node("button", "", this.refreshing ? "正在刷新…" : "刷新账单");
+        button.type = "button";
+        button.disabled = this.refreshing;
+        button.addEventListener("click", async () => {
+          if (this.refreshing) return;
+          this.refreshing = true;
+          this.render();
+          try {
+            await this._hass.callService("button", "press", {}, { entity_id: refreshButton });
+          } catch {
+            // Home Assistant displays the service error.
+          } finally {
+            this.refreshing = false;
+            this.render();
+          }
+        });
+        footer.append(button);
       }
+      if (footer.children.length) card.append(footer);
       this.shadowRoot.replaceChildren(node("style", "", styles), card);
     }
 
     calendar(calendar = {}) {
-      const panel = node("section", "panel");
+      const panel = node("section", "panel trend");
       const heading = node("div", "section-head");
       heading.append(node("h3", "", "每日用水"));
       panel.append(heading);
@@ -311,10 +345,11 @@
     customElements.define(freshCardType, class extends ShenzhenWaterCard {});
   }
   window.customCards ||= [];
-  if (!window.customCards.some((card) => card.type === freshCardType)) {
+  const pickerType = customElements.get(cardType)?.currentLayout ? cardType : freshCardType;
+  if (!window.customCards.some((card) => card.type === pickerType && card.name === "深圳水务 · Shenzhen Water")) {
     window.customCards.push({
-      type: freshCardType,
-      name: "深圳水务 · 用水日历",
+      type: pickerType,
+      name: "深圳水务 · Shenzhen Water",
       description: "查看每日用水、账单和抄表明细",
       preview: true,
       documentationURL: "https://github.com/SkyllarH/home-assistant-shenzhen-water-group/blob/main/docs/README.md",
