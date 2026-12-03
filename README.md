@@ -6,7 +6,9 @@
 
 ## 安装与使用
 
-通过 HACS 自定义仓库或手动安装。安装步骤、会话更新、仪表盘卡片和能源面板配置见 [使用指南](docs/README.md)。
+[在 Home Assistant 中打开 HACS 仓库](https://my.home-assistant.io/redirect/hacs_repository/?owner=SkyllarH&repository=home-assistant-shenzhen-water-group&category=integration)
+
+也可在 HACS 的「自定义仓库」中添加 `SkyllarH/home-assistant-shenzhen-water-group`，类别选「集成」。安装步骤、会话更新、仪表盘卡片和能源面板配置见 [使用指南](docs/README.md)。
 
 ## 可查看的数据
 
