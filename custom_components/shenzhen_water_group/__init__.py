@@ -95,6 +95,7 @@ class WaterCoordinator(DataUpdateCoordinator):
             data["daily_statistics_status"] = await self.daily_statistics.async_update(
                 data["calendar"], today.isoformat()
             )
+            data["daily_cumulative_volume"] = self.daily_statistics.cumulative_volume
         # Keep compatibility with clients that read the existing bills attribute.
         data["statistics_status"] = await self.statistics.async_update(data["bills"])
         data["statistic_id"] = (

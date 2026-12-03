@@ -111,6 +111,14 @@ class DailyWaterStatistics:
         self.volumes = None
         self.submitted = None
 
+    @property
+    def cumulative_volume(self):
+        values = {
+            day: volume for day, volume in (self.volumes or {}).items()
+            if self.start_date is None or day >= self.start_date
+        }
+        return round(sum(values.values()), 6) if values else None
+
     async def async_update(self, calendar, today):
         try:
             if self.volumes is None:

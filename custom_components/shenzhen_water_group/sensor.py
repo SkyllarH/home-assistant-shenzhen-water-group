@@ -10,11 +10,12 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import BILLING_START_DATE, DOMAIN, ENABLE_METER, STARTING_METER_READING
+from .const import BILLING_START_DATE, DOMAIN, ENABLE_METER, IMPORT_DAILY, STARTING_METER_READING
 from .statistics import SHENZHEN_TZ
 
 
 BILLING_TOTAL_SUFFIX = "cumulative_billed_volume"
+DAILY_TOTAL_SUFFIX = "cumulative_daily_volume"
 
 
 def device_info(entry):
@@ -72,14 +73,20 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entities.append(WaterMeterSensor(entry))
     billing_total = WaterBillingTotalSensor(entry)
     registry = er.async_get(hass)
-    _sync_billing_total_entities(registry, entry.entry_id, billing_total.unique_id)
+    _sync_total_entities(registry, entry.entry_id, BILLING_TOTAL_SUFFIX, billing_total.unique_id)
     entities.append(billing_total)
+    daily_total = WaterDailyTotalSensor(entry) if entry.options.get(IMPORT_DAILY) else None
+    _sync_total_entities(
+        registry, entry.entry_id, DAILY_TOTAL_SUFFIX, daily_total.unique_id if daily_total else None
+    )
+    if daily_total:
+        entities.append(daily_total)
     async_add_entities(entities)
 
 
-def _sync_billing_total_entities(registry, entry_id, active_unique_id):
+def _sync_total_entities(registry, entry_id, suffix, active_unique_id):
     """Retire superseded sources without removing their Recorder history."""
-    prefix = f"{entry_id}_{BILLING_TOTAL_SUFFIX}"
+    prefix = f"{entry_id}_{suffix}"
     for registered in er.async_entries_for_config_entry(registry, entry_id):
         if registered.platform != DOMAIN or not registered.entity_id.startswith("sensor."):
             continue
@@ -386,3 +393,32 @@ class WaterBillingTotalSensor(WaterSensor):
     @property
     def extra_state_attributes(self):
         return {"billing_month": self.latest.get("month"), "billing_start_date": self.start_date}
+
+
+class WaterDailyTotalSensor(WaterSensor):
+    """Expose an Energy-compatible total sampled by HA Recorder."""
+
+    _attr_name = "每日用水累计量"
+    _attr_icon = "mdi:water-plus"
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
+    _attr_state_class = SensorStateClass.TOTAL
+
+    def __init__(self, entry):
+        self.start_date = entry.options.get(BILLING_START_DATE)
+        suffix = DAILY_TOTAL_SUFFIX
+        if self.start_date:
+            suffix += "_" + self.start_date.replace("-", "")
+            self._attr_name = f"每日用水累计量（自 {self.start_date}）"
+        super().__init__(entry, suffix)
+
+    @property
+    def native_value(self):
+        return self.coordinator.data.get("daily_cumulative_volume")
+
+    @property
+    def extra_state_attributes(self):
+        return {
+            "billing_start_date": self.start_date,
+            "historical_statistic_id": self.coordinator.data.get("daily_statistic_id"),
+        }
