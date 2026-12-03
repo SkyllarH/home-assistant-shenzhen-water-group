@@ -12,10 +12,10 @@
 
 ### 深圳水务仪表盘卡片
 
-重启 HA 并添加集成后，可从仪表盘卡片选择器添加「深圳水务」，也可用「手动」卡片。把示例实体 ID 换成此户号在设备页下的「本期账单合计」和「最近成功刷新」。`refresh_entity` 可省略。卡片资源由集成注册。
+重启 HA 并添加集成后，可从仪表盘卡片选择器添加「深圳水务 · 用水日历」，也可用「手动」卡片。把示例实体 ID 换成此户号在设备页下的「本期账单合计」和「最近成功刷新」。`refresh_entity` 可省略。单户号可以省略 `entity`，多户号可在卡片或可视化编辑器里选。卡片资源由集成注册。旧 `custom:shenzhen-water-card` 配置仍可用。若旧卡片提示没有可视化编辑器，重启 HA 并刷新浏览器后，通过卡片选择器添加新版，或将原卡片的 `type` 改成 `custom:shenzhen-water-dashboard`。
 
 ```yaml
-type: custom:shenzhen-water-card
+type: custom:shenzhen-water-dashboard
 entity: sensor.example_bill_total
 refresh_entity: sensor.example_last_success
 ```

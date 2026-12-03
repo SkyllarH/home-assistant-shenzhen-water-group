@@ -29,14 +29,15 @@ from .statistics import SHENZHEN_TZ, BillingStatistics
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor", "button"]
-CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.2.0"
+CARD_URL = "/shenzhen_water_group/shenzhen-water-dashboard-1.2.1.js"
 
 
 async def async_setup(hass, config):
     component_path = Path(__file__).parent
     card_path = component_path / "www" / "shenzhen-water-card.js"
     await hass.http.async_register_static_paths([
-        StaticPathConfig(CARD_URL.partition("?")[0], str(card_path), False),
+        StaticPathConfig(CARD_URL, str(card_path), False),
+        StaticPathConfig("/shenzhen_water_group/shenzhen-water-card.js", str(card_path), False),
         StaticPathConfig("/shenzhen_water_group/icon.png", str(component_path / "brand/icon.png"), False),
     ])
     add_extra_js_url(hass, CARD_URL)

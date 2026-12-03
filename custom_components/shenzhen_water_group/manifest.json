@@ -17,5 +17,5 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/SkyllarH/home-assistant-shenzhen-water-group/issues",
-  "version": "1.2.0"
+  "version": "1.2.1"
 }
