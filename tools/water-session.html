@@ -5,27 +5,67 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
 <title>深圳水务会话提取</title>
 <style>
-body { font: 16px system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1rem; color-scheme: light dark; }
-label, details, button { display: block; margin-block: 1rem; }
-textarea, input:not([type=file]) { display: block; box-sizing: border-box; width: 100%; padding: .5rem; font: inherit; }
-textarea { min-height: 5rem; }
-button { padding: .5rem 1rem; }
+:root { color-scheme: light; --paper: #fff; --background: #edf5fa; --text: #102a43; --muted: #49657a; --line: #c8dbe8; --accent: #075b83; --soft: #e7f5fc; font: 16px/1.55 system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --paper: #132735; --background: #0d1d29; --text: #eef8fd; --muted: #b4cad8; --line: #456175; --accent: #7ed5ff; --soft: #1a3648; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); background: var(--background); }
+main { max-width: 51rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem); }
+header { margin-bottom: 1.8rem; }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); letter-spacing: -.04em; line-height: 1.2; margin: 0 0 .6rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+p { margin: 0; color: var(--muted); }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 4vw, 1.75rem); margin-bottom: 1rem; }
+.upload { display: grid; gap: .35rem; background: var(--soft); border: 1px dashed var(--accent); border-radius: .85rem; padding: 1rem; }
+.upload label, summary { font-weight: 650; }
+input[type=file] { max-width: 100%; font: inherit; margin-top: .65rem; }
+button, input::file-selector-button { border: 1px solid var(--accent); border-radius: .55rem; padding: .4rem .75rem; color: var(--accent); background: var(--paper); font: inherit; font-weight: 600; cursor: pointer; }
+input::file-selector-button { margin-right: .65rem; }
+button:hover, input::file-selector-button:hover { background: var(--soft); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+details { margin-top: 1.1rem; }
+summary { cursor: pointer; }
+details label { display: grid; gap: .3rem; margin: .8rem 0; }
+textarea, .field input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .5rem .65rem; background: var(--paper); color: var(--text); font: .9rem/1.5 ui-monospace, monospace; }
+textarea { min-height: 5rem; resize: vertical; }
+#status:empty { display: none; }
+#status { margin-top: .9rem; overflow-wrap: anywhere; }
+.result-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; }
+#fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .9rem; margin-top: .9rem; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: .3rem .45rem; }
+.field label { grid-column: 1 / -1; font-weight: 650; }
+.field button { font-size: .85rem; }
 </style>
-<h1>深圳水务会话提取</h1>
-<p>在本机浏览器打开此文件。选择 Surge 导出的归档目录，或粘贴同一条水务账单明细请求的请求头和请求体。文件与会话字段只在本机处理。</p>
-<label>Surge 归档目录 <input id="archive" type="file" webkitdirectory></label>
-<details>
-  <summary>手动粘贴请求</summary>
-  <label>请求头 <textarea id="headers" autocomplete="off" spellcheck="false"></textarea></label>
-  <label>请求体 <textarea id="body" autocomplete="off" spellcheck="false"></textarea></label>
-  <button id="extract" type="button">提取字段</button>
-</details>
-<p id="status" role="status"></p>
-<section id="result" hidden>
-  <h2>填写到 Home Assistant</h2>
-  <div id="fields"></div>
-  <button id="clear" type="button">清除会话信息</button>
-</section>
+<main>
+  <header>
+    <h1>深圳水务会话提取</h1>
+    <p>从 Surge 抓包提取 Home Assistant 所需的六个字段。文件和会话信息只在本机处理。</p>
+  </header>
+  <section class="panel" aria-labelledby="import-title">
+    <h2 id="import-title">导入抓包</h2>
+    <div class="upload">
+      <label for="archive">Surge 归档目录</label>
+      <p>选择导出的 <code>.surgearchive</code> 文件夹。</p>
+      <input id="archive" type="file" webkitdirectory>
+    </div>
+    <details>
+      <summary>手动粘贴请求</summary>
+      <label>请求头 <textarea id="headers" autocomplete="off" spellcheck="false"></textarea></label>
+      <label>请求体 <textarea id="body" autocomplete="off" spellcheck="false"></textarea></label>
+      <button id="extract" type="button">提取字段</button>
+    </details>
+    <p id="status" role="status"></p>
+  </section>
+  <section class="panel" id="result" hidden>
+    <div class="result-head">
+      <h2>填写到 Home Assistant</h2>
+      <button id="clear" type="button">清除会话信息</button>
+    </div>
+    <p>逐项复制到添加集成或重新配置表单。</p>
+    <div id="fields"></div>
+  </section>
+</main>
 <script>
 const labels = {
   utoken: "Utoken", openid: "OpenId", tenantid: "Tenant ID",
@@ -104,16 +144,45 @@ async function show(extract) {
     const values = await extract();
     if (current !== revision) return;
     for (const [field, labelText] of Object.entries(labels)) {
+      const row = document.createElement("div");
+      row.className = "field";
       const label = document.createElement("label");
       label.textContent = labelText;
+      label.htmlFor = "result-" + field;
       const input = document.createElement("input");
+      input.id = label.htmlFor;
       input.readOnly = true;
       input.autocomplete = "off";
       input.type = field === "utoken" ? "password" : "text";
       input.value = values[field];
       input.addEventListener("focus", () => input.select());
-      label.append(input);
-      get("fields").append(label);
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "复制";
+      copy.setAttribute("aria-label", "复制 " + labelText);
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(input.value);
+          get("status").textContent = "已复制 " + labelText;
+        } catch {
+          input.focus();
+          input.select();
+          get("status").textContent = "已选中 " + labelText + "，请用键盘复制。";
+        }
+      });
+      row.append(label, input, copy);
+      if (field === "utoken") {
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.textContent = "显示令牌";
+        toggle.setAttribute("aria-controls", input.id);
+        toggle.addEventListener("click", () => {
+          input.type = input.type === "password" ? "text" : "password";
+          toggle.textContent = input.type === "password" ? "显示令牌" : "隐藏令牌";
+        });
+        row.append(toggle);
+      }
+      get("fields").append(row);
     }
     get("result").hidden = false;
     get("status").textContent = "已提取 6 个字段。可以逐项选中并复制。";
