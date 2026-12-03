@@ -30,7 +30,7 @@ from .statistics import SHENZHEN_TZ, BillingStatistics, DailyWaterStatistics
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor", "button"]
-CARD_URL = "/shenzhen_water_group/shenzhen-water-dashboard-1.2.1.js"
+CARD_URL = "/shenzhen_water_group/shenzhen-water-dashboard-1.2.3.js"
 
 
 async def async_setup(hass, config):

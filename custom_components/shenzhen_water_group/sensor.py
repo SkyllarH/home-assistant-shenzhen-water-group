@@ -161,6 +161,8 @@ class WaterDailyUsageSensor(WaterSensor):
 
     _attr_name = "最近日用水量"
     _attr_icon = "mdi:water-outline"
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
 
     def __init__(self, entry):
         super().__init__(entry, "daily_usage")
@@ -184,7 +186,7 @@ class WaterDailyUsageSensor(WaterSensor):
             "date": self.latest_day[0],
             "calendar_status": calendar.get("status"),
             "statistic_id": self.coordinator.data.get("daily_statistic_id"),
-            "statistics_status": self.coordinator.data.get("daily_statistics_status"),
+            "statistics_status": self.coordinator.data.get("daily_statistics_status", "disabled"),
         }
 
 
@@ -421,4 +423,6 @@ class WaterDailyTotalSensor(WaterSensor):
         return {
             "billing_start_date": self.start_date,
             "historical_statistic_id": self.coordinator.data.get("daily_statistic_id"),
+            "statistics_status": self.coordinator.data.get("daily_statistics_status"),
+            "calendar_status": self.coordinator.data.get("calendar", {}).get("status"),
         }

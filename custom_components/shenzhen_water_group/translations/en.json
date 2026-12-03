@@ -70,12 +70,12 @@
           "import_history": "导入历史账期用水统计",
           "billing_start_date": "Water tracking start date (optional)",
           "starting_meter_reading": "起始水表读数（m³，可留空）",
-          "import_daily": "Import daily water statistics (confirmed m³)"
+          "import_daily": "Import daily water statistics (m³)"
         },
         "description": "起算日期和起始读数均可留空。月中日期从下一个账期月份起算。自动表底取能与最新读数连续核对的最早单表读数。",
         "data_description": {
           "billing_start_date": "Daily usage and readings start on this date. Billing starts with the first complete month.",
-          "import_daily": "Enable after confirming the calendar unit is m³. Use one water source per account in Energy."
+          "import_daily": "Import calendar days into long-term statistics. Use one water source per account in Energy."
         }
       }
     },

@@ -112,7 +112,7 @@
       const identity = node("div", "identity");
       const icon = node("img");
       icon.alt = "";
-      icon.src = "/shenzhen_water_group/icon.png?v=1.2.1";
+      icon.src = "/shenzhen_water_group/icon.png?v=1.2.3";
       const title = node("div");
       title.append(node("h2", "", this.config.title || "深圳水务"),
         node("p", "muted", latest?.month ? `最近账期 ${latest.month}` : "用水账单与日历"));
@@ -239,7 +239,7 @@
         group.type = "button";
         const bar = node("span", row ? "bar" : "bar missing");
         bar.style.height = row ? `${Math.max(3, 60 * row.quantity / max)}px` : "1px";
-        group.title = row ? `${day} 日 · ${format(row.quantity)}${row.ladder ? " · 阶梯 " + row.ladder : ""}`
+        group.title = row ? `${day} 日 · ${format(row.quantity, "m³")}${row.ladder ? " · 阶梯 " + row.ladder : ""}`
           : `${day} 日 · 无记录`;
         group.setAttribute("aria-label", group.title);
         group.addEventListener("click", () => { value.textContent = group.title; });

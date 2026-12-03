@@ -70,12 +70,12 @@
           "import_history": "导入历史账期用水统计",
           "billing_start_date": "用水起算日期（可留空）",
           "starting_meter_reading": "起始水表读数（m³，可留空）",
-          "import_daily": "导入每日用水统计（已确认单位为 m³）"
+          "import_daily": "导入每日用水统计（m³）"
         },
         "description": "起算日期和起始读数均可留空。月中日期从下一个账期月份起算。自动表底取能与最新读数连续核对的最早单表读数。",
         "data_description": {
           "billing_start_date": "日用水和抄表记录仅保留起算日当天及以后。账单按完整月份统计，月中起算时从下月账期开始。",
-          "import_daily": "在环水管家用水日历确认单位为 m³ 后启用。能源面板同一户号只添加一个用水来源。"
+          "import_daily": "按用水日历日期写入长期统计。能源面板同一户号只添加一个用水来源。"
         }
       }
     },
