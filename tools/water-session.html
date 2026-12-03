@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
-<title>深圳水务会话提取</title>
+<title>深圳水务配置提取</title>
 <meta name="color-scheme" content="dark">
 <style>
 :root { color-scheme: dark; --paper: #111a29; --text: #f1f5f9; --muted: #aab9cc; --line: #26354a; --accent: #a6f0ce; --soft: #112e27; --mono: ui-monospace, SFMono-Regular, monospace; font: 16px/1.6 system-ui, sans-serif; }
@@ -14,6 +14,11 @@ header { margin-bottom: 1rem; padding: clamp(1.2rem, 4vw, 2rem); border: 1px sol
 h1 { font: 700 clamp(1.65rem, 5vw, 2.5rem)/1.2 var(--mono); letter-spacing: -.045em; margin: 0 0 .85rem; }
 h2 { font: 650 1.1rem/1.4 var(--mono); margin: 0 0 .75rem; }
 p { margin: 0; color: var(--muted); }
+a { color: var(--accent); }
+ol { margin: 0 0 1rem; padding-inline-start: 1.4rem; }
+li + li { margin-top: .4rem; }
+code { overflow-wrap: anywhere; }
+.links { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .privacy { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: .7rem; padding: .18rem .75rem; color: var(--accent); background: var(--soft); border: 1px solid #28634f; border-radius: 999px; font: 650 .8rem/1.5 var(--mono); }
 .privacy::before { width: .45rem; height: .45rem; background: #59dfa3; border-radius: 50%; content: ""; }
 .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: clamp(1rem, 4vw, 1.75rem); margin-bottom: 1rem; }
@@ -40,11 +45,16 @@ textarea { min-height: 5rem; resize: vertical; }
 <main>
   <header>
     <p class="privacy">本机处理</p>
-    <h1>深圳水务会话提取</h1>
-    <p>从 Surge 抓包提取 Home Assistant 所需的六个字段。</p>
+    <h1>深圳水务配置提取</h1>
+    <p>从「环水管家」用水日历提取 Home Assistant 所需的六个字段。</p>
   </header>
   <section class="panel" aria-labelledby="import-title">
-    <h2 id="import-title">导入抓包</h2>
+    <h2 id="import-title">获取配置值</h2>
+    <ol>
+      <li>在运行微信的设备上打开 Surge 的 HTTP 捕获。</li>
+      <li>进入「环水管家 → 用水日历」，选择对应户号和水表，等每日用水图加载。</li>
+      <li>在 Surge 找到该户号的 <code>GetWaterUsageCalendarWaterMeterV20</code> 或 <code>GetWaterUsageCalendarV20</code> 请求，导出归档后选择下面的目录。</li>
+    </ol>
     <div class="upload">
       <label for="archive">Surge 归档目录</label>
       <p>选择导出的 <code>.surgearchive</code> 文件夹。</p>
@@ -60,13 +70,15 @@ textarea { min-height: 5rem; resize: vertical; }
       <button id="extract" type="button">提取字段</button>
     </details>
     <p id="status" role="status"></p>
+    <p class="links"><a href="./water-session-backup.html">账单抓包备用入口</a>
+      <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=shenzhen_water_group">打开 Home Assistant 添加集成</a></p>
   </section>
   <section class="panel" id="result" hidden>
     <div class="result-head">
       <h2>填写到 Home Assistant</h2>
       <button id="clear" type="button">清除会话信息</button>
     </div>
-    <p>逐项复制到添加集成或重新配置表单。</p>
+    <p>四项会话字段来自请求头，户号和 GUID 来自同一条请求体。按表单顺序逐项复制。</p>
     <div id="fields"></div>
   </section>
 </main>
@@ -76,9 +88,8 @@ const labels = {
   channel: "Channel", customercode: "户号", guid: "GUID",
 };
 const allowedPaths = new Set([
-  "/api/wechat/op/user/billInfo/BillingInfoBycustomerCodesV30",
-  "/api/wechat/op/user/CustomerInfo/GetCustomerDetailV20",
-  "/api/wechat/op/BillInfo/GetLatestBillDetails2V30",
+  "/api/wechat/op/user/GetWaterUsageCalendarWaterMeterV20",
+  "/api/wechat/op/user/GetWaterUsageCalendarV20",
 ]);
 const get = (id) => document.getElementById(id);
 class ExtractionError extends Error {}
@@ -101,7 +112,7 @@ async function decodeRequest(headerText, bodyText) {
     ["utoken", "openid", "tenantid", "channel"].map((field) => [field, headers.get(field)]),
   );
   if (!seed || seed.length < 24 || Object.values(session).some((value) => !value)) {
-    throw new ExtractionError("请求头缺少会话字段或 04A52C9F。请复制整条账单明细请求的 Request Headers。");
+    throw new ExtractionError("请求头缺少会话字段或 04A52C9F。请复制整条用水日历请求的 Request Headers。");
   }
   const text = bodyText.trim();
   if (!text) throw new ExtractionError("请求体为空。请提供同一条 POST 的 Request Body 或 request.dump。");
@@ -125,13 +136,13 @@ async function decodeRequest(headerText, bodyText) {
   if (request.openid !== session.openid || request.channel !== session.channel) {
     throw new ExtractionError("请求头和请求体中的会话不一致。请从同一条请求复制。");
   }
-  const accounts = request.customerCodes ?? request.customercodelist;
+  const account = String(request.customerCode ?? "");
   const guid = String(request.guid ?? "");
-  if (!Array.isArray(accounts) || accounts.length !== 1 || !/^\d+$/.test(accounts[0]) ||
+  if (!/^\d+$/.test(account) ||
       !/^[1-9]\d*$/.test(guid)) {
-    throw new ExtractionError("请求体缺少单户号或 GUID。请在小程序打开一个户号的账单明细后重新导出。");
+    throw new ExtractionError("请求体缺少单户号或 GUID。请在小程序选择户号和水表并打开用水日历后重新导出。");
   }
-  return {...session, customercode: accounts[0], guid};
+  return {...session, customercode: account, guid};
 }
 
 function matchesRequest(model) {
@@ -149,7 +160,7 @@ async function readRequestFiles(files) {
   }
   const model = JSON.parse(await modelFile.text());
   if (!matchesRequest(model)) {
-    throw new ExtractionError("这条请求不是深圳水务的账单明细、最新账单或账户详情 POST。");
+    throw new ExtractionError("这条请求不是深圳水务的用水日历 POST。账单类请求请使用备用入口。");
   }
   return decodeRequest(model.requestHeader, await bodyFile.text());
 }
@@ -178,7 +189,7 @@ async function readArchive(files) {
     }
   }
   if (!matches) {
-    throw new ExtractionError("归档里没找到深圳水务账单明细、最新账单或账户详情 POST。请打开该户号的账单明细后重新导出。");
+    throw new ExtractionError("归档里没找到深圳水务用水日历 POST。请打开用水日历后重新导出，或使用账单抓包备用入口。");
   }
   if (!bodies) {
     throw new ExtractionError("找到深圳水务请求，但归档未包含请求体。请确认 Surge 导出里有对应的 request.dump。");

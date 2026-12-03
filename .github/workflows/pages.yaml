@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - tools/water-session.html
+      - tools/water-session-backup.html
       - .github/workflows/pages.yaml
   workflow_dispatch:
 
@@ -25,8 +26,10 @@ jobs:
           git -c protocol.version=2 fetch --depth=1 --no-tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Stage the standalone tool
-        run: install -D -m 0644 tools/water-session.html _site/index.html
+      - name: Stage the primary and backup pages
+        run: |
+          install -D -m 0644 tools/water-session.html _site/index.html
+          install -D -m 0644 tools/water-session-backup.html _site/water-session-backup.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

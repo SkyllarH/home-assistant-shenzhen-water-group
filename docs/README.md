@@ -50,10 +50,31 @@ refresh_entity: sensor.example_last_success
 
 同一户号在能源面板只选一个来源，避免重复计算。「水表行度」随抄表值更新，「账单累计用水量」随新增或修订的账单更新。
 
-## 首次安装或更新会话
+## 配置深圳水务
 
-1. 用 Surge 抓取本人「环水管家」的一次账单明细请求，导出 `.surgearchive` 目录。
-2. 打开 [深圳水务会话提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/)，选择该目录。也可下载 [HTML 源文件](../tools/water-session.html) 后离线打开。也可以粘贴同一条请求的请求头和请求体。
-3. 在 HA 中逐项填写 Utoken、OpenId、Tenant ID、Channel、户号和 GUID。工具在本机解密，页面不上传或保存会话信息。
-4. 已安装的用户可通过「重新配置」更新会话字段。同一户号会沿用原有实体和历史统计，另一个户号请单独添加集成。
-5. 从旧版 `shenzhen_water_group` 升级时，已有配置会自动提取这六项。缺少可用字段时，HA 会提示重新认证。
+### 添加户号
+
+在 **设置 → 设备与服务 → 添加集成** 搜索「深圳水务」，依次填入 Utoken、OpenId、Tenant ID、Channel、户号和 GUID。多个户号分别添加配置条目。
+
+[在 Home Assistant 中添加深圳水务](https://my.home-assistant.io/redirect/config_flow_start/?domain=shenzhen_water_group)
+
+### 获取配置值
+
+在 Surge 开启 HTTP 捕获，然后在同一设备的微信打开「环水管家 → 用水日历」。选定户号和水表，等每日用水图加载。查找主机为 `szgk.sz-water.com.cn`，接口名为 `GetWaterUsageCalendarWaterMeterV20` 或 `GetWaterUsageCalendarV20` 的 POST 请求。
+
+导出 `.surgearchive` 后，在 [深圳水务配置提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/) 选择归档目录。页面会在本机解析请求并列出六项，也可选择同一请求的两个原始文件或粘贴请求头与请求体。
+
+| HA 配置 | 同一条用水日历请求中的来源 |
+| --- | --- |
+| Utoken | 请求头 `Utoken` |
+| OpenId | 请求头 `OpenId` |
+| Tenant ID | 请求头 `tenantId` |
+| Channel | 请求头 `Channel` |
+| 户号 | 解密后的请求体 `customerCode`，保留开头的零 |
+| GUID | 解密后的请求体 `guid` |
+
+手头只有账单明细、最新账单或账户详情抓包时，可以用 [账单抓包备用工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/water-session-backup.html)。
+
+### 更新会话
+
+在 **设置 → 设备与服务 → 深圳水务** 的条目菜单中选「重新配置」，用同一户号的新字段更新会话。HA 提示重新认证时，也可以在对应表单打开提取工具。升级旧版 `shenzhen_water_group` 时会自动迁移已有配置，缺少可用字段时会提示重新认证。

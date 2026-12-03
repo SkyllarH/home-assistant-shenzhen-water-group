@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<title>深圳水务配置提取 · 备用</title>
+<meta name="color-scheme" content="dark">
+<style>
+:root { color-scheme: dark; --paper: #111a29; --text: #f1f5f9; --muted: #aab9cc; --line: #26354a; --accent: #a6f0ce; --soft: #112e27; --mono: ui-monospace, SFMono-Regular, monospace; font: 16px/1.6 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { min-height: 100vh; margin: 0; color: var(--text); background: radial-gradient(ellipse at 50% 0%, #172a42, #0b1019 65%); }
+main { max-width: 48rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem); }
+header { margin-bottom: 1rem; padding: clamp(1.2rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: 24px; background: linear-gradient(125deg, #162338, #111a29); box-shadow: 0 24px 80px #03060a66; }
+h1 { font: 700 clamp(1.65rem, 5vw, 2.5rem)/1.2 var(--mono); letter-spacing: -.045em; margin: 0 0 .85rem; }
+h2 { font: 650 1.1rem/1.4 var(--mono); margin: 0 0 .75rem; }
+p { margin: 0; color: var(--muted); }
+a { color: var(--accent); }
+.privacy { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: .7rem; padding: .18rem .75rem; color: var(--accent); background: var(--soft); border: 1px solid #28634f; border-radius: 999px; font: 650 .8rem/1.5 var(--mono); }
+.privacy::before { width: .45rem; height: .45rem; background: #59dfa3; border-radius: 50%; content: ""; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: clamp(1rem, 4vw, 1.75rem); margin-bottom: 1rem; }
+.upload { display: grid; gap: .35rem; background: var(--soft); border: 1px dashed var(--accent); border-radius: .85rem; padding: 1rem; }
+.upload label, summary { font-weight: 650; }
+input[type=file] { max-width: 100%; font: inherit; margin-top: .65rem; }
+button, input::file-selector-button { border: 1px solid var(--accent); border-radius: .55rem; padding: .4rem .75rem; color: var(--accent); background: var(--paper); font: inherit; font-weight: 600; cursor: pointer; }
+input::file-selector-button { margin-right: .65rem; }
+button:hover, input::file-selector-button:hover { background: var(--soft); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+details { margin-top: 1.1rem; }
+summary { cursor: pointer; }
+details label { display: grid; gap: .3rem; margin: .8rem 0; }
+textarea, .field input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .5rem .65rem; background: var(--paper); color: var(--text); font: .9rem/1.5 ui-monospace, monospace; }
+textarea { min-height: 5rem; resize: vertical; }
+#status:empty { display: none; }
+#status { margin-top: .9rem; overflow-wrap: anywhere; }
+.result-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; }
+#fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .9rem; margin-top: .9rem; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: .3rem .45rem; }
+.field label { grid-column: 1 / -1; font-weight: 650; }
+.field button { font-size: .85rem; }
+</style>
+<main>
+  <header>
+    <p class="privacy">本机处理</p>
+    <h1>深圳水务配置提取 · 备用</h1>
+    <p>适用于账单明细、最新账单或账户详情的抓包。<a href="https://skyllarh.github.io/home-assistant-shenzhen-water-group/">返回主入口</a></p>
+  </header>
+  <section class="panel" aria-labelledby="import-title">
+    <h2 id="import-title">导入抓包</h2>
+    <div class="upload">
+      <label for="archive">Surge 归档目录</label>
+      <p>选择导出的 <code>.surgearchive</code> 文件夹。</p>
+      <input id="archive" type="file" webkitdirectory>
+    </div>
+    <details>
+      <summary>从请求文件提取或手动粘贴</summary>
+      <label>选择同一个请求目录里的 model.json 和 request.dump
+        <input id="request-files" type="file" multiple accept=".json,.dump">
+      </label>
+      <label>请求头 <textarea id="headers" autocomplete="off" spellcheck="false"></textarea></label>
+      <label>请求体 <textarea id="body" autocomplete="off" spellcheck="false"></textarea></label>
+      <button id="extract" type="button">提取字段</button>
+    </details>
+    <p id="status" role="status"></p>
+  </section>
+  <section class="panel" id="result" hidden>
+    <div class="result-head">
+      <h2>填写到 Home Assistant</h2>
+      <button id="clear" type="button">清除会话信息</button>
+    </div>
+    <p>逐项复制到添加集成或重新配置表单。</p>
+    <div id="fields"></div>
+  </section>
+</main>
+<script>
+const labels = {
+  utoken: "Utoken", openid: "OpenId", tenantid: "Tenant ID",
+  channel: "Channel", customercode: "户号", guid: "GUID",
+};
+const allowedPaths = new Set([
+  "/api/wechat/op/user/billInfo/BillingInfoBycustomerCodesV30",
+  "/api/wechat/op/user/CustomerInfo/GetCustomerDetailV20",
+  "/api/wechat/op/BillInfo/GetLatestBillDetails2V30",
+]);
+const get = (id) => document.getElementById(id);
+class ExtractionError extends Error {}
+
+function checkCrypto() {
+  if (!globalThis.crypto?.subtle) {
+    throw new ExtractionError("当前浏览器环境无法解密。请用 Safari、Chrome 或 Edge 打开 HTTPS 在线工具。");
+  }
+}
+
+async function decodeRequest(headerText, bodyText) {
+  checkCrypto();
+  const headers = new Map();
+  for (const line of String(headerText ?? "").split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon > 0) headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim().replace(/\\$/, "").trim());
+  }
+  const seed = headers.get("04a52c9f");
+  const session = Object.fromEntries(
+    ["utoken", "openid", "tenantid", "channel"].map((field) => [field, headers.get(field)]),
+  );
+  if (!seed || seed.length < 24 || Object.values(session).some((value) => !value)) {
+    throw new ExtractionError("请求头缺少会话字段或 04A52C9F。请复制整条账单明细请求的 Request Headers。");
+  }
+  const text = bodyText.trim();
+  if (!text) throw new ExtractionError("请求体为空。请提供同一条 POST 的 Request Body 或 request.dump。");
+  const cipher = Uint8Array.from(atob(text.startsWith('"') ? JSON.parse(text) : text), (char) => char.charCodeAt(0));
+  if (!cipher.length || cipher.length % 16) throw new Error();
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode("CD3AA097" + seed.slice(8, 24) + "CE92AD77"),
+    "AES-CBC", false, ["encrypt", "decrypt"],
+  );
+  // Web Crypto exposes CBC with automatic padding. Append a valid padding
+  // block, then undo CBC's XOR to recover the original ECB plaintext.
+  const padding = await crypto.subtle.encrypt({name: "AES-CBC", iv: cipher.slice(-16)}, key, new Uint8Array());
+  const padded = new Uint8Array(cipher.length + 16);
+  padded.set(cipher);
+  padded.set(new Uint8Array(padding), cipher.length);
+  const raw = new Uint8Array(await crypto.subtle.decrypt({name: "AES-CBC", iv: new Uint8Array(16)}, key, padded));
+  for (let i = 16; i < raw.length; i++) raw[i] ^= cipher[i - 16];
+  const count = raw.at(-1);
+  if (count < 1 || count > 16 || !raw.slice(-count).every((byte) => byte === count)) throw new Error();
+  const request = JSON.parse(new TextDecoder().decode(raw.slice(0, -count)));
+  if (request.openid !== session.openid || request.channel !== session.channel) {
+    throw new ExtractionError("请求头和请求体中的会话不一致。请从同一条请求复制。");
+  }
+  const accounts = request.customerCodes ?? request.customercodelist;
+  const guid = String(request.guid ?? "");
+  if (!Array.isArray(accounts) || accounts.length !== 1 || !/^\d+$/.test(accounts[0]) ||
+      !/^[1-9]\d*$/.test(guid)) {
+    throw new ExtractionError("请求体缺少单户号或 GUID。请在小程序打开一个户号的账单明细后重新导出。");
+  }
+  return {...session, customercode: accounts[0], guid};
+}
+
+function matchesRequest(model) {
+  const url = new URL(model.URL);
+  return String(model.method).toUpperCase() === "POST" &&
+    url.origin === "https://szgk.sz-water.com.cn" && allowedPaths.has(url.pathname);
+}
+
+async function readRequestFiles(files) {
+  checkCrypto();
+  const modelFile = Array.from(files).find((file) => file.name === "model.json");
+  const bodyFile = Array.from(files).find((file) => file.name === "request.dump");
+  if (files.length !== 2 || !modelFile || !bodyFile) {
+    throw new ExtractionError("请选择同一个请求目录内的 model.json 和 request.dump 两个文件。");
+  }
+  const model = JSON.parse(await modelFile.text());
+  if (!matchesRequest(model)) {
+    throw new ExtractionError("这条请求不是深圳水务的账单明细、最新账单或账户详情 POST。");
+  }
+  return decodeRequest(model.requestHeader, await bodyFile.text());
+}
+
+async function readArchive(files) {
+  checkCrypto();
+  const byPath = new Map(Array.from(files, (file) => [file.webkitRelativePath || file.name, file]));
+  const candidates = [...byPath.keys()].filter((path) => /(^|\/)model\.json$/.test(path)).sort().reverse();
+  if (!candidates.length) {
+    throw new ExtractionError("没有读到 Surge 请求文件。请选整个 .surgearchive 文件夹，或展开下方入口选择原始请求文件。");
+  }
+  let matches = 0;
+  let bodies = 0;
+  let knownError;
+  for (const path of candidates) {
+    try {
+      const model = JSON.parse(await byPath.get(path).text());
+      if (!matchesRequest(model)) continue;
+      matches++;
+      const dump = byPath.get(path.replace(/model\.json$/, "request.dump"));
+      if (!dump?.size) continue;
+      bodies++;
+      return await decodeRequest(model.requestHeader, await dump.text());
+    } catch (error) {
+      if (error instanceof ExtractionError) knownError = error;
+    }
+  }
+  if (!matches) {
+    throw new ExtractionError("归档里没找到深圳水务账单明细、最新账单或账户详情 POST。请打开该户号的账单明细后重新导出。");
+  }
+  if (!bodies) {
+    throw new ExtractionError("找到深圳水务请求，但归档未包含请求体。请确认 Surge 导出里有对应的 request.dump。");
+  }
+  throw knownError ?? new ExtractionError("找到了深圳水务请求和请求体，但解密失败。请试用同一请求目录下的两个文件，或重新抓取明细。");
+}
+
+function clearResult() {
+  get("fields").replaceChildren();
+  get("result").hidden = true;
+}
+
+let revision = 0;
+async function show(extract) {
+  const current = ++revision;
+  clearResult();
+  get("status").textContent = "正在读取…";
+  try {
+    const values = await extract();
+    if (current !== revision) return;
+    for (const [field, labelText] of Object.entries(labels)) {
+      const row = document.createElement("div");
+      row.className = "field";
+      const label = document.createElement("label");
+      label.textContent = labelText;
+      label.htmlFor = "result-" + field;
+      const input = document.createElement("input");
+      input.id = label.htmlFor;
+      input.readOnly = true;
+      input.autocomplete = "off";
+      input.type = field === "utoken" ? "password" : "text";
+      input.value = values[field];
+      input.addEventListener("focus", () => input.select());
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "复制";
+      copy.setAttribute("aria-label", "复制 " + labelText);
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(input.value);
+          get("status").textContent = "已复制 " + labelText;
+        } catch {
+          input.focus();
+          input.select();
+          get("status").textContent = "已选中 " + labelText + "，请用键盘复制。";
+        }
+      });
+      row.append(label, input, copy);
+      if (field === "utoken") {
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.textContent = "显示令牌";
+        toggle.setAttribute("aria-controls", input.id);
+        toggle.addEventListener("click", () => {
+          input.type = input.type === "password" ? "text" : "password";
+          toggle.textContent = input.type === "password" ? "显示令牌" : "隐藏令牌";
+        });
+        row.append(toggle);
+      }
+      get("fields").append(row);
+    }
+    get("result").hidden = false;
+    get("status").textContent = "已提取 6 个字段。可以逐项选中并复制。";
+  } catch (error) {
+    if (current === revision) get("status").textContent = error instanceof ExtractionError
+      ? error.message
+      : "请求内容无法解码。请确认请求头与请求体来自同一条 POST，并且已完整复制。";
+  }
+}
+get("archive").addEventListener("change", (event) => show(() => readArchive(event.target.files)));
+get("request-files").addEventListener("change", (event) => show(() => readRequestFiles(event.target.files)));
+get("extract").addEventListener("click", () => show(() => decodeRequest(get("headers").value, get("body").value)));
+get("clear").addEventListener("click", () => {
+  revision++;
+  clearResult();
+  for (const id of ["archive", "request-files", "headers", "body"]) get(id).value = "";
+  get("status").textContent = "";
+});
+</script>
+</html>
