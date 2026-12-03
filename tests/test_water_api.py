@@ -1,0 +1,92 @@
+"""Offline tests using synthetic water bills and a stubbed transport."""
+import importlib.util
+from pathlib import Path
+import unittest
+from unittest.mock import AsyncMock
+
+path = Path(__file__).resolve().parents[1] / "custom_components/shenzhen_water_group/api.py"
+spec = importlib.util.spec_from_file_location("water_api", path)
+api = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(api)
+
+
+class WaterTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.client = api.WaterClient(None, {"templates": {"detail": {}}})
+        self.summary = {
+            "costDate": "202611",
+            "needpay": "0",
+            "waterConsumption": "12",
+            "totalAmount": "47.50",
+            "waterAmount": "25",
+            "sewageAmount": "14",
+            "garbageAmount": "8.50",
+            "hisnetAmount": "0",
+            "lateFee": "0",
+            "paymentStatus": "已缴清",
+            "customerName": "synthetic private name",
+        }
+        self.meter = {
+            "waterNumberPreTime": "120",
+            "waterNumber": "132",
+            "meterCheckPreDate": "2026-10-01",
+            "meterCheckMonDate": "2026-11-01",
+            "waterConsumption": "12",
+            "meterId": "synthetic private meter",
+        }
+
+    async def test_partial_detail_keeps_summary_and_sanitizes_reading(self):
+        self.client.request = AsyncMock(side_effect=[
+            {"token": "test"}, [self.summary], [{"costDate": "202610"}],
+            [{"costDate": "202611", "meterWaterUses": [self.meter]}], [],
+        ])
+        result = await self.client.refresh()
+        old, current = result["bills"]
+        self.assertEqual(old["month"], "2026-10")
+        self.assertEqual(result["history_bill_count"], 1)
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["missing_detail_months"], ["2026-10"])
+        self.assertEqual(
+            [current[field] for field in (
+                "cubicMeters", "totalCost", "due", "waterCost", "sewageCost",
+                "garbageCost", "arrears", "lateFee", "status",
+            )],
+            [12, 47.5, 0, 25, 14, 8.5, 0, 0, "已缴清"],
+        )
+        self.assertNotIn("customerName", current)
+        self.assertEqual(current["readings"], [{
+            "previous": 120, "current": 132, "cubicMeters": 12,
+            "previousDate": "2026-10-01", "currentDate": "2026-11-01",
+        }])
+
+    async def test_detail_zero_takes_precedence_over_nonzero_summary(self):
+        self.client.request = AsyncMock(side_effect=[
+            {"token": "test"}, [{**self.summary, "needpay": "5"}], [],
+            [{"costDate": "202611", "needpay": "0"}],
+        ])
+        result = await self.client.refresh()
+        self.assertEqual(result["bills"][0]["due"], 0)
+        self.assertFalse(result["partial"])
+
+    async def test_newest_bill_keeps_fields_from_matching_history(self):
+        self.client.detail_periods = 0
+        self.client.request = AsyncMock(side_effect=[
+            {"token": "test"}, [{"costDate": "202611", "needpay": "5"}], [self.summary],
+        ])
+        result = await self.client.refresh()
+        self.assertEqual(len(result["bills"]), 1)
+        self.assertEqual(result["bills"][0]["due"], 5)
+        self.assertEqual(result["bills"][0]["cubicMeters"], 12)
+
+    def test_missing_and_malformed_values_remain_unknown(self):
+        bill = api.bill({
+            "costDate": "202611", "needpay": "", "waterAmount": True,
+            "lateFee": "NaN", "meterWaterUses": [self.meter, None],
+        })
+        self.assertIsNone(bill["due"])
+        self.assertIsNone(bill["waterCost"])
+        self.assertIsNone(bill["lateFee"])
+        self.assertEqual(len(bill["readings"]), 2)
+        self.assertEqual(bill["readings"][1], {})
+        self.assertIsNone(api.bill(None))
+        self.assertIsNone(api.bill({"costDate": "202613"}))

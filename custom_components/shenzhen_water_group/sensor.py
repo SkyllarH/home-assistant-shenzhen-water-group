@@ -60,6 +60,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entry, "late_fee", "本期违约金", "lateFee", SensorDeviceClass.MONETARY,
             icon="mdi:cash-multiple",
         ),
+        BillFieldSensor(
+            entry, "billing_month", "最近账期", "month", icon="mdi:calendar-month",
+        ),
         WaterReadingDateSensor(entry),
         WaterUpdateSensor(entry),
         WaterUsageSinceStartSensor(entry),

@@ -2,6 +2,10 @@
 
 from datetime import timedelta
 import logging
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -23,6 +27,16 @@ from .const import (
 from .statistics import BillingStatistics
 
 PLATFORMS = ["sensor", "button"]
+CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.0.2"
+
+
+async def async_setup(hass, config):
+    card_path = Path(__file__).parent / "www" / "shenzhen-water-card.js"
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(CARD_URL.partition("?")[0], str(card_path), False),
+    ])
+    add_extra_js_url(hass, CARD_URL)
+    return True
 
 
 class WaterCoordinator(DataUpdateCoordinator):

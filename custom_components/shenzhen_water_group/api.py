@@ -69,6 +69,8 @@ def configuration(text):
 
 
 def number(value):
+    if isinstance(value, bool):
+        return None
     try:
         n = float(value)
         return n if math.isfinite(n) else None
@@ -78,6 +80,8 @@ def number(value):
 
 def bill(row):
     """Explicit allowlist: never expose customer names, addresses or meter IDs."""
+    if not isinstance(row, dict):
+        return None
     period = str(row.get("costDate", ""))
     try:
         month = datetime.strptime(period, "%Y%m").strftime("%Y-%m")
@@ -90,7 +94,15 @@ def bill(row):
         result[out] = number(row.get(source))
     result["status"] = row.get("paymentStatus") if row.get("paymentStatus") in ("已缴清", "未缴清", "未缴费", "部分缴费") else None
     result["readings"] = []
-    for meter in row.get("meterWaterUses") or []:
+    meters = row.get("meterWaterUses")
+    if not isinstance(meters, list):
+        return result
+    for meter in meters:
+        # Keep malformed rows as placeholders so a multi-meter bill cannot
+        # accidentally become a valid single-meter reading.
+        if not isinstance(meter, dict):
+            result["readings"].append({})
+            continue
         item = {"previous": number(meter.get("waterNumberPreTime")), "current": number(meter.get("waterNumber")), "cubicMeters": number(meter.get("waterConsumption"))}
         for out, source in (("previousDate", "meterCheckPreDate"), ("currentDate", "meterCheckMonDate")):
             try:
@@ -99,6 +111,15 @@ def bill(row):
                 item[out] = None
         result["readings"].append(item)
     return result
+
+
+def merge_bill(summary, update):
+    """Prefer provided values and keep known fields when a response is partial."""
+    return {
+        field: value if value is not None and (field != "readings" or value)
+        else summary[field]
+        for field, value in update.items()
+    }
 
 
 class WaterClient:
@@ -174,7 +195,8 @@ class WaterClient:
         history_count = len(bills)
         for row in latest:
             if item := bill(row):
-                bills[item["month"]] = item
+                month = item["month"]
+                bills[month] = merge_bill(bills.get(month, item), item)
         missing = []
         for month in sorted(bills, reverse=True)[:self.detail_periods]:
             summary = bills[month]
@@ -187,8 +209,9 @@ class WaterClient:
                 detail = next((b for row in rows if (b := bill(row)) and b["month"] == month), None)
                 if detail is None:
                     raise WaterError("缺少抄表明细")
-                self.details[month] = (summary, detail)
-                bills[month] = detail
+                merged = merge_bill(summary, detail)
+                self.details[month] = (summary, merged)
+                bills[month] = merged
             except WaterAuthError:
                 raise
             except (WaterError, TypeError):
