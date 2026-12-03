@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "添加深圳水务集成",
-        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
+        "description": "Open the [Shenzhen Water session tool]({session_tool_url}) and import your Surge capture.",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",
@@ -21,7 +21,7 @@
       },
       "reauth_confirm": {
         "title": "重新认证",
-        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
+        "description": "Open the [Shenzhen Water session tool]({session_tool_url}) and import your Surge capture. Use the existing water account for this entry.",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",
@@ -33,7 +33,7 @@
       },
       "reconfigure": {
         "title": "更新会话",
-        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
+        "description": "Open the [Shenzhen Water session tool]({session_tool_url}) and import your Surge capture. Use the existing water account for this entry.",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",

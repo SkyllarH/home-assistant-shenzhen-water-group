@@ -51,7 +51,7 @@ refresh_entity: sensor.example_last_success
 ## 首次安装或更新会话
 
 1. 用 Surge 抓取本人「环水管家」的一次账单明细请求，导出 `.surgearchive` 目录。
-2. 下载仓库源码，在本机浏览器打开 [离线提取工具](../tools/water-session.html)，选择该目录。也可以粘贴同一条请求的请求头和请求体。
+2. 打开 [深圳水务会话提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/)，选择该目录。也可下载 [HTML 源文件](../tools/water-session.html) 后离线打开。也可以粘贴同一条请求的请求头和请求体。
 3. 在 HA 中逐项填写 Utoken、OpenId、Tenant ID、Channel、户号和 GUID。工具在本机解密，页面不上传或保存会话信息。
 4. 已安装的用户可通过「重新配置」更新会话字段。同一户号会沿用原有实体和历史统计，另一个户号请单独添加集成。
 5. 从旧版 `shenzhen_water_group` 升级时，已有配置会自动提取这六项。缺少可用字段时，HA 会提示重新认证。

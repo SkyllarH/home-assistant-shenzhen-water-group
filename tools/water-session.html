@@ -4,19 +4,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
 <title>深圳水务会话提取</title>
+<meta name="color-scheme" content="dark">
 <style>
-:root { color-scheme: light; --paper: #fff; --background: #edf5fa; --text: #102a43; --muted: #49657a; --line: #c8dbe8; --accent: #075b83; --soft: #e7f5fc; font: 16px/1.55 system-ui, sans-serif; }
-@media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --paper: #132735; --background: #0d1d29; --text: #eef8fd; --muted: #b4cad8; --line: #456175; --accent: #7ed5ff; --soft: #1a3648; }
-}
+:root { color-scheme: dark; --paper: #111a29; --text: #f1f5f9; --muted: #aab9cc; --line: #26354a; --accent: #a6f0ce; --soft: #112e27; --mono: ui-monospace, SFMono-Regular, monospace; font: 16px/1.6 system-ui, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; color: var(--text); background: var(--background); }
-main { max-width: 51rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem); }
-header { margin-bottom: 1.8rem; }
-h1 { font-size: clamp(1.9rem, 5vw, 3rem); letter-spacing: -.04em; line-height: 1.2; margin: 0 0 .6rem; }
-h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+body { min-height: 100vh; margin: 0; color: var(--text); background: radial-gradient(ellipse at 50% 0%, #172a42, #0b1019 65%); }
+main { max-width: 48rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem); }
+header { margin-bottom: 1rem; padding: clamp(1.2rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: 24px; background: linear-gradient(125deg, #162338, #111a29); box-shadow: 0 24px 80px #03060a66; }
+h1 { font: 700 clamp(1.65rem, 5vw, 2.5rem)/1.2 var(--mono); letter-spacing: -.045em; margin: 0 0 .85rem; }
+h2 { font: 650 1.1rem/1.4 var(--mono); margin: 0 0 .75rem; }
 p { margin: 0; color: var(--muted); }
-.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 4vw, 1.75rem); margin-bottom: 1rem; }
+.privacy { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: .7rem; padding: .18rem .75rem; color: var(--accent); background: var(--soft); border: 1px solid #28634f; border-radius: 999px; font: 650 .8rem/1.5 var(--mono); }
+.privacy::before { width: .45rem; height: .45rem; background: #59dfa3; border-radius: 50%; content: ""; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: clamp(1rem, 4vw, 1.75rem); margin-bottom: 1rem; }
 .upload { display: grid; gap: .35rem; background: var(--soft); border: 1px dashed var(--accent); border-radius: .85rem; padding: 1rem; }
 .upload label, summary { font-weight: 650; }
 input[type=file] { max-width: 100%; font: inherit; margin-top: .65rem; }
@@ -39,8 +39,9 @@ textarea { min-height: 5rem; resize: vertical; }
 </style>
 <main>
   <header>
+    <p class="privacy">本机处理</p>
     <h1>深圳水务会话提取</h1>
-    <p>从 Surge 抓包提取 Home Assistant 所需的六个字段。文件和会话信息只在本机处理。</p>
+    <p>从 Surge 抓包提取 Home Assistant 所需的六个字段。</p>
   </header>
   <section class="panel" aria-labelledby="import-title">
     <h2 id="import-title">导入抓包</h2>

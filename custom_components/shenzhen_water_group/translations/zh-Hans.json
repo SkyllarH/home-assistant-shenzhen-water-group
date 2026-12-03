@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "添加深圳水务集成",
-        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
+        "description": "打开[深圳水务会话提取工具]({session_tool_url})，导入 Surge 抓包后逐项填写。",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",
@@ -21,7 +21,7 @@
       },
       "reauth_confirm": {
         "title": "重新认证",
-        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
+        "description": "打开[深圳水务会话提取工具]({session_tool_url})，导入 Surge 抓包后逐项填写。请使用这个集成原有的户号。",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",
@@ -33,7 +33,7 @@
       },
       "reconfigure": {
         "title": "更新会话",
-        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
+        "description": "打开[深圳水务会话提取工具]({session_tool_url})，导入 Surge 抓包后逐项填写。请使用这个集成原有的户号。",
         "data": {
           "utoken": "Utoken",
           "openid": "OpenId",

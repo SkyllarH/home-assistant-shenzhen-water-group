@@ -28,6 +28,7 @@ from .const import (
     ENABLE_METER,
     IMPORT_HISTORY,
     REFRESH_HOURS,
+    SESSION_TOOL_URL,
 )
 
 
@@ -137,6 +138,7 @@ class WaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         }
         return self.async_show_form(
             step_id=step,
+            description_placeholders={"session_tool_url": SESSION_TOOL_URL},
             data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), suggested),
             errors=errors,
         )
