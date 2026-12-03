@@ -13,7 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import WaterAuthError, WaterClient, WaterError
+from .api import WaterAuthError, WaterClient, WaterError, migrate_configuration
 from .const import (
     BILLING_START_DATE,
     DEFAULT_DETAIL_PERIODS,
@@ -29,7 +29,7 @@ from .statistics import BillingStatistics
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor", "button"]
-CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.0.2"
+CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.1.0"
 
 
 async def async_setup(hass, config):
@@ -88,8 +88,10 @@ async def async_migrate_entry(hass, entry):
     """Rename the tracking options while keeping existing values and entity IDs."""
     if entry.version != 1:
         return False
+    if entry.minor_version >= 3:
+        return True
+    options = dict(entry.options)
     if entry.minor_version < 2:
-        options = dict(entry.options)
         for previous, current in (
             ("billing_start", BILLING_START_DATE),
             ("meter_baseline", STARTING_METER_READING),
@@ -97,11 +99,18 @@ async def async_migrate_entry(hass, entry):
             if previous in options:
                 value = options.pop(previous)
                 options.setdefault(current, value)
-        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    try:
+        data = migrate_configuration(entry.data)
+    except (KeyError, TypeError, WaterError):
+        # Retain the legacy data so reauthentication can repair incomplete entries.
+        data = entry.data
+    hass.config_entries.async_update_entry(entry, data=data, options=options, minor_version=3)
     return True
 
 
 async def async_setup_entry(hass, entry):
+    if "templates" in entry.data:
+        raise ConfigEntryAuthFailed("请重新填写深圳水务会话字段")
     coordinator = WaterCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

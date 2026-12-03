@@ -12,7 +12,11 @@ spec.loader.exec_module(api)
 
 class WaterTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.client = api.WaterClient(None, {"templates": {"detail": {}}})
+        self.fields = {
+            "utoken": "test-session", "openid": "test-user", "tenantid": "test-tenant",
+            "channel": "wxxcx", "customercode": "001234", "guid": "210",
+        }
+        self.client = api.WaterClient(None, api.configuration(self.fields))
         self.summary = {
             "costDate": "202611",
             "needpay": "0",
@@ -77,6 +81,29 @@ class WaterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result["bills"]), 1)
         self.assertEqual(result["bills"][0]["due"], 5)
         self.assertEqual(result["bills"][0]["cubicMeters"], 12)
+
+    def test_legacy_session_migrates_without_templates(self):
+        legacy = {
+            "headers": {key: self.fields[key] for key in api.SESSION_HEADERS},
+            "templates": {"token": {"customercode": "001234"}, "history": {"guid": 210}},
+        }
+        self.assertEqual(api.migrate_configuration(legacy), api.configuration(self.fields))
+        self.assertNotIn("templates", api.migrate_configuration(legacy))
+
+    async def test_requests_generated_from_six_fields(self):
+        self.client.request = AsyncMock(side_effect=[
+            {"token": "test"}, [self.summary], [], [{"costDate": "202611"}],
+        ])
+        await self.client.refresh()
+        common = {"channel": "wxxcx", "openid": "test-user"}
+        billing = {**common, "guid": 210}
+        self.assertEqual([call.args for call in self.client.request.call_args_list], [
+            ("token", {**common, "customercode": "001234"}),
+            ("latest", {**billing, "customercodelist": ["001234"],
+                        "customerType": "details", "isLimitRequest": "1"}),
+            ("history", {**billing, "customercode": "001234", "year": 0}),
+            ("detail", {**billing, "customerCodes": ["001234"], "costdate": 202611}),
+        ])
 
     def test_missing_and_malformed_values_remain_unknown(self):
         bill = api.bill({

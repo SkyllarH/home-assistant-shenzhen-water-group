@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<title>深圳水务会话提取</title>
+<style>
+body { font: 16px system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1rem; color-scheme: light dark; }
+label, details, button { display: block; margin-block: 1rem; }
+textarea, input:not([type=file]) { display: block; box-sizing: border-box; width: 100%; padding: .5rem; font: inherit; }
+textarea { min-height: 5rem; }
+button { padding: .5rem 1rem; }
+</style>
+<h1>深圳水务会话提取</h1>
+<p>在本机浏览器打开此文件。选择 Surge 导出的归档目录，或粘贴同一条水务账单明细请求的请求头和请求体。文件与会话字段只在本机处理。</p>
+<label>Surge 归档目录 <input id="archive" type="file" webkitdirectory></label>
+<details>
+  <summary>手动粘贴请求</summary>
+  <label>请求头 <textarea id="headers" autocomplete="off" spellcheck="false"></textarea></label>
+  <label>请求体 <textarea id="body" autocomplete="off" spellcheck="false"></textarea></label>
+  <button id="extract" type="button">提取字段</button>
+</details>
+<p id="status" role="status"></p>
+<section id="result" hidden>
+  <h2>填写到 Home Assistant</h2>
+  <div id="fields"></div>
+  <button id="clear" type="button">清除会话信息</button>
+</section>
+<script>
+const labels = {
+  utoken: "Utoken", openid: "OpenId", tenantid: "Tenant ID",
+  channel: "Channel", customercode: "户号", guid: "GUID",
+};
+const allowedPaths = new Set([
+  "/api/wechat/op/user/billInfo/BillingInfoBycustomerCodesV30",
+  "/api/wechat/op/user/CustomerInfo/GetCustomerDetailV20",
+]);
+const get = (id) => document.getElementById(id);
+
+async function decodeRequest(headerText, bodyText) {
+  const headers = new Map();
+  for (const line of headerText.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon > 0) headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
+  }
+  const seed = headers.get("04a52c9f");
+  const session = Object.fromEntries(
+    ["utoken", "openid", "tenantid", "channel"].map((field) => [field, headers.get(field)]),
+  );
+  if (!seed || seed.length < 24 || Object.values(session).some((value) => !value)) throw new Error();
+  const text = bodyText.trim();
+  const cipher = Uint8Array.from(atob(text.startsWith('"') ? JSON.parse(text) : text), (char) => char.charCodeAt(0));
+  if (!cipher.length || cipher.length % 16) throw new Error();
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode("CD3AA097" + seed.slice(8, 24) + "CE92AD77"),
+    "AES-CBC", false, ["encrypt", "decrypt"],
+  );
+  // Web Crypto exposes CBC with automatic padding. Append a valid padding
+  // block, then undo CBC's XOR to recover the original ECB plaintext.
+  const padding = await crypto.subtle.encrypt({name: "AES-CBC", iv: cipher.slice(-16)}, key, new Uint8Array());
+  const padded = new Uint8Array(cipher.length + 16);
+  padded.set(cipher);
+  padded.set(new Uint8Array(padding), cipher.length);
+  const raw = new Uint8Array(await crypto.subtle.decrypt({name: "AES-CBC", iv: new Uint8Array(16)}, key, padded));
+  for (let i = 16; i < raw.length; i++) raw[i] ^= cipher[i - 16];
+  const count = raw.at(-1);
+  if (count < 1 || count > 16 || !raw.slice(-count).every((byte) => byte === count)) throw new Error();
+  const request = JSON.parse(new TextDecoder().decode(raw.slice(0, -count)));
+  if (request.openid !== session.openid || request.channel !== session.channel ||
+      request.customerCodes?.length !== 1 || !/^\d+$/.test(request.customerCodes[0]) ||
+      !Number.isSafeInteger(request.guid) || request.guid <= 0) throw new Error();
+  return {...session, customercode: request.customerCodes[0], guid: request.guid};
+}
+
+async function readArchive(files) {
+  const byPath = new Map(Array.from(files, (file) => [file.webkitRelativePath, file]));
+  const candidates = [...byPath.keys()].filter((path) => path.endsWith("/model.json")).sort().reverse();
+  for (const path of candidates) {
+    try {
+      const model = JSON.parse(await byPath.get(path).text());
+      const url = new URL(model.URL);
+      if (model.method !== "POST" || url.origin !== "https://szgk.sz-water.com.cn" ||
+          !allowedPaths.has(url.pathname)) continue;
+      const body = await byPath.get(path.replace(/model\.json$/, "request.dump")).text();
+      return await decodeRequest(model.requestHeader, body);
+    } catch {
+      continue;
+    }
+  }
+  throw new Error();
+}
+
+function clearResult() {
+  get("fields").replaceChildren();
+  get("result").hidden = true;
+}
+
+let revision = 0;
+async function show(extract) {
+  const current = ++revision;
+  clearResult();
+  get("status").textContent = "正在读取…";
+  try {
+    const values = await extract();
+    if (current !== revision) return;
+    for (const [field, labelText] of Object.entries(labels)) {
+      const label = document.createElement("label");
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.readOnly = true;
+      input.autocomplete = "off";
+      input.type = field === "utoken" ? "password" : "text";
+      input.value = values[field];
+      input.addEventListener("focus", () => input.select());
+      label.append(input);
+      get("fields").append(label);
+    }
+    get("result").hidden = false;
+    get("status").textContent = "已提取 6 个字段。可以逐项选中并复制。";
+  } catch {
+    if (current === revision) get("status").textContent =
+      "未能提取。请使用支持 Web Crypto 的浏览器，检查归档是否含单户号账单明细或账户详情请求。";
+  }
+}
+get("archive").addEventListener("change", (event) => show(() => readArchive(event.target.files)));
+get("extract").addEventListener("click", () => show(() => decodeRequest(get("headers").value, get("body").value)));
+get("clear").addEventListener("click", () => {
+  revision++;
+  clearResult();
+  for (const id of ["archive", "headers", "body"]) get(id).value = "";
+  get("status").textContent = "";
+});
+</script>
+</html>

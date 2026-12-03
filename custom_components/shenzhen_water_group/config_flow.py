@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import WaterAuthError, WaterClient, WaterError, configuration
+from .api import SESSION_FIELDS, WaterAuthError, WaterClient, WaterError, configuration
 from .const import (
     BILLING_START_DATE,
     STARTING_METER_READING,
@@ -61,7 +61,7 @@ def tracking_schema(values):
 
 class WaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     @staticmethod
     @callback
@@ -85,14 +85,15 @@ class WaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         options = {}
         if user_input is not None and step == "user":
             options, errors = parse_tracking_options(user_input)
-            options.pop("session_json")
+            for key in SESSION_FIELDS:
+                options.pop(key, None)
         if user_input is not None and not errors:
             try:
-                config = configuration(user_input["session_json"])
+                config = configuration(user_input)
             except WaterError:
                 errors["base"] = "invalid_session"
             else:
-                account = config["templates"]["token"]["customercode"]
+                account = config["customercode"]
                 identity = hashlib.sha256(account.encode()).hexdigest()
                 await self.async_set_unique_id(identity, raise_on_progress=step == "user")
                 if step != "user":
@@ -108,23 +109,32 @@ class WaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 else:
                     if step == "reauth_confirm":
                         return self.async_update_reload_and_abort(
-                            self._get_reauth_entry(), data_updates=client.config
+                            self._get_reauth_entry(), data=client.config
                         )
                     if step == "reconfigure":
                         return self.async_update_reload_and_abort(
-                            self._get_reconfigure_entry(), data_updates=client.config
+                            self._get_reconfigure_entry(), data=client.config
                         )
                     self._abort_if_unique_id_configured()
                     return self.async_create_entry(title="深圳水务", data=client.config, options=options)
         tracking = user_input or {}
-        schema = {
-            vol.Required("session_json"): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-        }
+        schema = {vol.Required(field): TextSelector() for field in SESSION_FIELDS}
+        schema[vol.Required("utoken")] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
         if step == "user":
             schema.update(tracking_schema(tracking))
-        suggested = {BILLING_START_DATE: tracking[BILLING_START_DATE]} if tracking.get(BILLING_START_DATE) else {}
+            suggested = {"channel": "wxxcx"}
+        else:
+            entry = self._get_reauth_entry() if step == "reauth_confirm" else self._get_reconfigure_entry()
+            suggested = {**entry.data.get("headers", {}), **entry.data}
+            if "templates" in entry.data:
+                suggested["customercode"] = entry.data["templates"].get("token", {}).get("customercode")
+        suggested.update(tracking)
+        suggested = {
+            key: str(value) for key, value in suggested.items()
+            if key in (*SESSION_FIELDS, BILLING_START_DATE) and key != "utoken" and value
+        }
         return self.async_show_form(
             step_id=step,
             data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), suggested),

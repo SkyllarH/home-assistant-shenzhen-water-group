@@ -2,7 +2,7 @@
 
 这是一个独立发布的非官方深圳水务集成。深圳水务客户端、会话转换工具及其相关代码基于 mintisan 的 Home Assistant Shenzhen Utilities 项目中的深圳水务实现。随项目保留上游版权声明及完整 [MIT 许可证](LICENSE)。继承的代码与本项目的改动列在 [NOTICE.md](NOTICE.md)。[上游 GitHub 仓库](https://github.com/mintisan/home-assistant-shenzhen-utilities)
 
-适用于当前使用「环水管家」会话的深圳水务集成。按 Home Assistant Core 2026.3 及后续版本的接口编写。HA 集成域名为 `shenzhen_water_group`，此源码版本为 `1.0.2`。
+适用于当前使用「环水管家」会话的深圳水务集成。按 Home Assistant Core 2026.3 及后续版本的接口编写。HA 集成域名为 `shenzhen_water_group`，此源码版本为 `1.1.0`。
 
 ## 安装与使用
 

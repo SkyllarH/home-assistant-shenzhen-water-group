@@ -49,23 +49,43 @@ def decode(body, seed):
     return json.loads(unpad.update(cipher.update(raw) + cipher.finalize()) + unpad.finalize())
 
 
-def configuration(text):
+SESSION_HEADERS = ("utoken", "openid", "tenantid", "channel")
+SESSION_FIELDS = (*SESSION_HEADERS, "customercode", "guid")
+
+
+def configuration(values):
+    """Validate the six user-facing fields and normalize the stored entry."""
     try:
-        data = json.loads(text)
-        headers = {k: data["headers"][k] for k in ("utoken", "openid", "tenantid", "channel")}
-        templates = {k: data["templates"][k] for k in PATHS if k != "renew"}
-        if not all(isinstance(v, str) and v for v in headers.values()):
-            raise ValueError()
-        if not all(isinstance(v, dict) for v in templates.values()):
-            raise ValueError()
-        account = templates["token"]["customercode"]
-        if not isinstance(account, str) or not account:
-            raise ValueError()
-        if templates["history"]["customercode"] != account or templates["detail"]["customerCodes"] != [account]:
-            raise ValueError()
-        return {"headers": headers, "templates": templates}
+        fields = {field: str(values[field]).strip() for field in SESSION_FIELDS}
+        if any(values[field] is None or not fields[field] for field in SESSION_FIELDS):
+            raise ValueError
+        if not fields["customercode"].isascii() or not fields["customercode"].isdigit():
+            raise ValueError
+        if not fields["guid"].isascii() or not fields["guid"].isdigit():
+            raise ValueError
+        guid = int(fields["guid"])
+        if guid <= 0:
+            raise ValueError
     except (ValueError, KeyError, TypeError):
-        raise WaterError("会话配置格式不正确") from None
+        raise WaterError("会话字段格式不正确") from None
+    return {
+        "headers": {field: fields[field] for field in SESSION_HEADERS},
+        "customercode": fields["customercode"],
+        "guid": guid,
+    }
+
+
+def migrate_configuration(data):
+    """Recover the same account and billing identity from a legacy entry."""
+    if "templates" not in data:
+        return configuration({**data, **data["headers"]})
+    templates = data["templates"]
+    return configuration({
+        **data["headers"],
+        "customercode": templates["token"]["customercode"],
+        "guid": templates["history"].get("guid") or templates["detail"].get("guid")
+        or templates["latest"].get("guid") or "",
+    })
 
 
 def number(value):
@@ -130,7 +150,7 @@ class WaterClient:
         self.ctoken = None
         self.details = {}
 
-    async def request(self, name, body=None):
+    async def request(self, name, body):
         seed = secrets.token_hex(16)
         headers = {**self.config["headers"], "04A52C9F": seed}
         if name == "renew":
@@ -140,7 +160,7 @@ class WaterClient:
         try:
             async with asyncio.timeout(20):
                 async with self.session.post(BASE + PATHS[name], headers=headers,
-                    json=encode(body or self.config["templates"][name], seed), allow_redirects=False) as response:
+                    json=encode(body, seed), allow_redirects=False) as response:
                     if response.status in (401, 403):
                         raise WaterAuthError("深圳水务登录已失效，请重新认证")
                     if response.status != 200:
@@ -178,14 +198,19 @@ class WaterClient:
             raise
 
     async def _refresh_bills(self):
-        token = await self.request("token")
+        headers = self.config["headers"]
+        common = {"channel": headers["channel"], "openid": headers["openid"]}
+        account = self.config["customercode"]
+        billing = {**common, "guid": self.config["guid"]}
+        token = await self.request("token", {**common, "customercode": account})
         if not isinstance(token, dict) or not token.get("token"):
             raise WaterAuthError("无法获取户号查询令牌，请重新认证")
         self.ctoken = token["token"]
-        latest = await self.request("latest")
-        history_template = self.config["templates"].get("history", {})
-        # The official history view uses zero for the all-years query.
-        history = await self.request("history", {**history_template, "year": 0} if "year" in history_template else None)
+        latest = await self.request("latest", {
+            **billing, "customercodelist": [account],
+            "customerType": "details", "isLimitRequest": "1",
+        })
+        history = await self.request("history", {**billing, "customercode": account, "year": 0})
         if not isinstance(latest, list) or not isinstance(history, list):
             raise WaterError("账单列表格式异常")
         bills = {}
@@ -205,7 +230,10 @@ class WaterClient:
                 bills[month] = cached[1]
                 continue
             try:
-                rows = await self.request("detail", {**self.config["templates"]["detail"], "costdate": int(month.replace("-", ""))})
+                rows = await self.request("detail", {
+                    **billing, "customerCodes": [account],
+                    "costdate": int(month.replace("-", "")),
+                })
                 detail = next((b for row in rows if (b := bill(row)) and b["month"] == month), None)
                 if detail is None:
                     raise WaterError("缺少抄表明细")

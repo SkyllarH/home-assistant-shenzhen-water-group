@@ -6,7 +6,7 @@
 - 手动安装按下列步骤操作。已用 `shenzhen_water_group` 安装的用户可覆盖组件目录并重启，原来的配置条目和已有实体 ID 沿用。
 
 1. 将包内 `custom_components/shenzhen_water_group` 整个目录复制到 HA 配置目录下的 `custom_components/`，然后重启 HA。
-2. 在「设置 → 设备与服务 → 添加集成」搜索「深圳水务」，填入在本机生成的会话 JSON。首次添加时可选填账单统计起始日期和起始水表读数。
+2. 在「设置 → 设备与服务 → 添加集成」搜索「深圳水务」，填入离线工具提取的六个字段。首次添加时可选填账单统计起始日期和起始水表读数。
 3. 在集成的「配置」里设置刷新间隔和抄表明细补查期数。默认每 6 小时刷新，最多补查最近 60 期明细。降低期数只减少明细查询，账单列表仍以接口返回为准。
 4. 手动更新可按设备的「刷新深圳水务数据」按钮。主动换会话时打开集成条目的菜单，选择「重新配置」。HA 发现会话失效时会提供重新认证入口。两个入口都只接受原户号，并在查询验证通过后替换会话。
 
@@ -22,7 +22,7 @@ refresh_entity: sensor.example_last_success
 
 ### 从旧域名切换
 
-旧版 `shenzhen_water` 在 HA 中是另一个集成。先备份 HA 配置并停用旧集成，再添加 `shenzhen_water_group`。如果手上的原会话 JSON 仍然有效，可以继续用于新集成。账期和表底选项需要重新填写，能源面板和自动化也需要改绑新实体。旧实体和旧统计不会自动迁移。验证新集成能读到账单后，再决定是否移除旧集成。若以前注册过独立仪表板，移除旧的 Lovelace 配置条目即可。
+旧版 `shenzhen_water` 在 HA 中是另一个集成。先备份 HA 配置并停用旧集成，再添加 `shenzhen_water_group`。如果原会话仍然有效，可以使用同一会话的六个字段。账期和表底选项需要重新填写，能源面板和自动化也需要改绑新实体。旧实体和旧统计不会自动迁移。验证新集成能读到账单后，再决定是否移除旧集成。若以前注册过独立仪表板，移除旧的 Lovelace 配置条目即可。
 
 ## 起算日期与起始表读数
 
@@ -48,33 +48,10 @@ refresh_entity: sensor.example_last_success
 
 同一户号在能源面板只选一个来源，避免重复计算。「水表行度」随抄表值更新，「账单累计用水量」随新增或修订的账单更新。
 
-## 首次安装或换会话时，在 Mac 上获取户号和会话
+## 首次安装或更新会话
 
-`customercode` 是你在深圳水务绑定的户号，可在官方账单或「环水管家」账户页查看。`openid` 等会话字段会由转换工具一起提取。HA 安装时粘贴完整的会话 JSON 即可。
-
-1. 在 Mac 上登录微信里的官方「环水管家」小程序，绑定本人户号，确认能看到历史账单。
-2. 安装好 `uv` 后，在终端进入本包解压目录。启动只匹配深圳水务域名的代理，抓包保存在本机。
-
-   ```sh
-   mkdir -p private
-   chmod 700 private
-   umask 077
-   uvx --python 3.13 --from mitmproxy==12.3.1 mitmdump \
-     --listen-host 127.0.0.1 --listen-port 8080 \
-     --allow-hosts '^szgk\.sz-water\.com\.cn(:443)?$' \
-     --set 'save_stream_filter=~d szgk\.sz-water\.com\.cn' \
-     -w private/water.flows
-   ```
-
-3. 将运行微信的 Mac 的 HTTP 和 HTTPS 代理指向 `127.0.0.1:8080`。按 mitmproxy 的证书指南在 Mac 上安装并信任该代理的证书，再退出并重新打开微信。若微信未走系统代理，可停止上面的进程，改用 mitmproxy 的 macOS 本地进程模式，将监听参数替换为 `--mode 'local:WeChat,WeChatAppEx'`，并保留域名和保存过滤参数。[mitmproxy 证书指南](https://docs.mitmproxy.org/stable/concepts/certificates/)
-4. 在同一登录会话里依次打开已绑定账户、最新账单、历史账单和某一期账单明细。按 `Ctrl+C` 停止抓包，恢复系统代理设置。若要重新抓包，请为新一轮选择另一个输出文件名。
-5. 在解压目录执行转换。工具从同一登录会话中生成包含户号和会话字段的 JSON，终端只显示状态。输出文件必须是新文件。
-
-   ```sh
-   uv run --no-project --python 3.13 --with mitmproxy==12.3.1 --with 'cryptography>=44.0.0' \
-     python tools/water_session.py private/water.flows private/session.json
-   ```
-
-6. 用本机文本编辑器打开 `private/session.json`。首次安装时把全文粘贴到 HA「添加集成 → 深圳水务 → 会话配置 JSON」，现有用户则在「重新配置」或「重新认证」时粘贴。确认 HA 能读到账单后，删除临时会话文件与抓包。若证书只用于这次抓包，可从 Mac 的钥匙串移除。
-
-如果工具提示缺少请求，请检查抓包期间是否依次打开了账户、最新账单、历史账单和明细，并且始终使用同一个户号和登录会话。安装包不含用户的实际户号、会话 JSON 或抓包。
+1. 用 Surge 抓取本人「环水管家」的一次账单明细请求，导出 `.surgearchive` 目录。
+2. 下载仓库源码，在本机浏览器打开 [离线提取工具](../tools/water-session.html)，选择该目录。也可以粘贴同一条请求的请求头和请求体。
+3. 在 HA 中逐项填写 Utoken、OpenId、Tenant ID、Channel、户号和 GUID。工具在本机解密，页面不上传或保存会话信息。
+4. 已安装的用户可通过「重新配置」更新会话字段。同一户号会沿用原有实体和历史统计，另一个户号请单独添加集成。
+5. 从旧版 `shenzhen_water_group` 升级时，已有配置会自动提取这六项。缺少可用字段时，HA 会提示重新认证。

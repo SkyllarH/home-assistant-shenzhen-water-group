@@ -4,9 +4,14 @@
     "step": {
       "user": {
         "title": "添加深圳水务集成",
-        "description": "输入该户号的会话配置 JSON。两个起算字段均可留空，默认从最早可用账期和读数起算。",
+        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
         "data": {
-          "session_json": "会话配置 JSON",
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "Water account number",
+          "guid": "GUID",
           "billing_start_date": "账单统计起始日期（可留空）",
           "starting_meter_reading": "起始水表读数（m³，可留空）"
         },
@@ -16,21 +21,31 @@
       },
       "reauth_confirm": {
         "title": "重新认证",
-        "description": "输入该户号的会话配置 JSON。",
+        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
         "data": {
-          "session_json": "会话配置 JSON"
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "Water account number",
+          "guid": "GUID"
         }
       },
       "reconfigure": {
         "title": "更新会话",
-        "description": "输入该户号的会话配置 JSON。",
+        "description": "Enter the six fields from the offline session tool. Existing entries must use the same water account.",
         "data": {
-          "session_json": "会话配置 JSON"
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "Water account number",
+          "guid": "GUID"
         }
       }
     },
     "error": {
-      "invalid_session": "会话 JSON 格式有误",
+      "invalid_session": "Check the session fields and enter a numeric account number and GUID.",
       "invalid_auth": "会话已失效",
       "cannot_connect": "暂时无法连接深圳水务",
       "invalid_start_date": "请输入有效日期，例如 2026-07-01",

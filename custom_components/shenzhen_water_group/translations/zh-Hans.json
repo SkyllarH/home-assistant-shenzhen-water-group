@@ -4,9 +4,14 @@
     "step": {
       "user": {
         "title": "添加深圳水务集成",
-        "description": "输入该户号的会话配置 JSON。两个起算字段均可留空，默认从最早可用账期和读数起算。",
+        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
         "data": {
-          "session_json": "会话配置 JSON",
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "户号",
+          "guid": "GUID",
           "billing_start_date": "账单统计起始日期（可留空）",
           "starting_meter_reading": "起始水表读数（m³，可留空）"
         },
@@ -16,21 +21,31 @@
       },
       "reauth_confirm": {
         "title": "重新认证",
-        "description": "输入该户号的会话配置 JSON。",
+        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
         "data": {
-          "session_json": "会话配置 JSON"
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "户号",
+          "guid": "GUID"
         }
       },
       "reconfigure": {
         "title": "更新会话",
-        "description": "输入该户号的会话配置 JSON。",
+        "description": "填写离线工具提取的六项。更新现有配置时请使用这个集成原有的户号。",
         "data": {
-          "session_json": "会话配置 JSON"
+          "utoken": "Utoken",
+          "openid": "OpenId",
+          "tenantid": "Tenant ID",
+          "channel": "Channel",
+          "customercode": "户号",
+          "guid": "GUID"
         }
       }
     },
     "error": {
-      "invalid_session": "会话 JSON 格式有误",
+      "invalid_session": "请核对会话字段，户号和 GUID 应为数字。",
       "invalid_auth": "会话已失效",
       "cannot_connect": "暂时无法连接深圳水务",
       "invalid_start_date": "请输入有效日期，例如 2026-07-01",
