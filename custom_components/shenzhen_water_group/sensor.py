@@ -64,6 +64,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entry, "billing_month", "最近账期", "month", icon="mdi:calendar-month",
         ),
         WaterReadingDateSensor(entry),
+        WaterDailyUsageSensor(entry),
         WaterUpdateSensor(entry),
         WaterUsageSinceStartSensor(entry),
     ]
@@ -146,6 +147,33 @@ class BillFieldSensor(WaterSensor):
         if self._field == "cubicMeters":
             attributes["meter_readings"] = self.latest.get("readings", [])
         return attributes
+
+
+class WaterDailyUsageSensor(WaterSensor):
+    """Expose the latest date present in the daily calendar."""
+
+    _attr_name = "最近日用水量"
+    _attr_icon = "mdi:water-outline"
+
+    def __init__(self, entry):
+        super().__init__(entry, "daily_usage")
+
+    @property
+    def latest_day(self):
+        months = (self.coordinator.data or {}).get("calendar", {}).get("months", {})
+        for month in sorted(months, reverse=True):
+            if rows := months[month]["days"]:
+                return f"{month}-{rows[-1]['day']:02d}", rows[-1]["quantity"]
+        return None, None
+
+    @property
+    def native_value(self):
+        return self.latest_day[1]
+
+    @property
+    def extra_state_attributes(self):
+        calendar = (self.coordinator.data or {}).get("calendar", {})
+        return {"date": self.latest_day[0], "calendar_status": calendar.get("status")}
 
 
 class WaterReadingDateSensor(WaterSensor):

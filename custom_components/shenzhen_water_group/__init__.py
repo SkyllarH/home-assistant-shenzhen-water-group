@@ -25,17 +25,19 @@ from .const import (
     REFRESH_HOURS,
     STARTING_METER_READING,
 )
-from .statistics import BillingStatistics
+from .statistics import SHENZHEN_TZ, BillingStatistics
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["sensor", "button"]
-CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.1.0"
+CARD_URL = "/shenzhen_water_group/shenzhen-water-card.js?v=1.2.0"
 
 
 async def async_setup(hass, config):
-    card_path = Path(__file__).parent / "www" / "shenzhen-water-card.js"
+    component_path = Path(__file__).parent
+    card_path = component_path / "www" / "shenzhen-water-card.js"
     await hass.http.async_register_static_paths([
         StaticPathConfig(CARD_URL.partition("?")[0], str(card_path), False),
+        StaticPathConfig("/shenzhen_water_group/icon.png", str(component_path / "brand/icon.png"), False),
     ])
     add_extra_js_url(hass, CARD_URL)
     return True
@@ -75,6 +77,10 @@ class WaterCoordinator(DataUpdateCoordinator):
             )
             self.session_config = self.entry.data
         self.last_success = dt_util.utcnow()
+        data["calendar"] = await self.client.refresh_calendar(
+            self.last_success.astimezone(SHENZHEN_TZ).date(),
+            (self.data or {}).get("calendar"),
+        )
         # Keep compatibility with clients that read the existing bills attribute.
         data["statistics_status"] = await self.statistics.async_update(data["bills"])
         data["statistic_id"] = (

@@ -4,7 +4,8 @@ import base64
 import json
 import math
 import secrets
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.padding import PKCS7
@@ -14,6 +15,8 @@ PATHS = {
     "token": "CustomerInfo/generaterCtoken",
     "latest": "BillInfo/GetLatestBillDetails2V30",
     "history": "BillInfo/GetPaidBillDetailListByYearV302",
+    "calendar_meters": "user/GetWaterUsageCalendarWaterMeterV20",
+    "calendar": "user/GetWaterUsageCalendarV20",
     "detail": "user/billInfo/BillingInfoBycustomerCodesV30",
 }
 BASE = "https://szgk.sz-water.com.cn/api/wechat/op/"
@@ -149,8 +152,9 @@ class WaterClient:
         self.config = {**config, "headers": dict(config.get("headers", {}))}
         self.ctoken = None
         self.details = {}
+        self.calendar_meter = None
 
-    async def request(self, name, body):
+    async def request(self, name, body, *, include_metadata=False):
         seed = secrets.token_hex(16)
         headers = {**self.config["headers"], "04A52C9F": seed}
         if name == "renew":
@@ -170,7 +174,7 @@ class WaterClient:
                 raise WaterAuthError("深圳水务登录已失效，请重新认证")
             if data.get("code") != 0:
                 raise WaterError("水务接口拒绝请求，请检查登录状态")
-            return data["data"]
+            return data if include_metadata else data["data"]
         except WaterError:
             raise
         except Exception:
@@ -196,6 +200,65 @@ class WaterClient:
             self.config["headers"]["utoken"] = old_token
             self.ctoken = None
             raise
+
+    async def refresh_calendar(self, today, previous=None):
+        """Read the current month and three preceding calendar months."""
+        months = {}
+        previous_months = (previous or {}).get("months", {})
+        statuses = {}
+        params = {
+            "channel": self.config["headers"]["channel"],
+            "openid": self.config["headers"]["openid"],
+            "guid": self.config["guid"],
+            "customerCode": self.config["customercode"],
+        }
+        try:
+            meters = await self.request("calendar_meters", params)
+        except WaterError:
+            return {"months": previous_months, "status": "unavailable"}
+        if not isinstance(meters, list) or not meters:
+            return {"months": {}, "status": "no_meter"}
+        if len(meters) != 1 or not isinstance(meters[0], str) or not meters[0]:
+            return {"months": {}, "status": "unsupported_meter"}
+
+        meter = meters[0]
+        if self.calendar_meter != meter:
+            previous_months = {}
+        self.calendar_meter = meter
+        for offset in reversed(range(4)):
+            year, month = divmod(today.year * 12 + today.month - 1 - offset, 12)
+            month += 1
+            key = f"{year:04d}-{month:02d}"
+            try:
+                response = await self.request("calendar", {
+                    **params, "waterMeter": meter, "billMonth": f"{year:04d}{month:02d}",
+                }, include_metadata=True)
+                rows = response.get("data")
+                if not isinstance(rows, list):
+                    raise WaterError("用水日历响应格式异常")
+                days = {}
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    day = row.get("day")
+                    value = number(row.get("waterQuantity"))
+                    if type(day) is not int or not 1 <= day <= monthrange(year, month)[1]:
+                        continue
+                    if value is None or value < 0 or date(year, month, day) > today:
+                        continue
+                    ladder = row.get("ladder")
+                    days[day] = {"day": day, "quantity": value,
+                                 "ladder": ladder if type(ladder) is int else None}
+                try:
+                    loaded = date.fromisoformat(str(response.get("dataLoadDate")).replace(".", "-")).isoformat()
+                except ValueError:
+                    loaded = None
+                months[key] = {"days": [days[day] for day in sorted(days)], "loaded_date": loaded}
+            except WaterError:
+                if key in previous_months:
+                    months[key] = previous_months[key]
+                statuses[key] = "stale" if key in months else "unavailable"
+        return {"months": months, "month_status": statuses, "status": "partial" if statuses else "ok"}
 
     async def _refresh_bills(self):
         headers = self.config["headers"]

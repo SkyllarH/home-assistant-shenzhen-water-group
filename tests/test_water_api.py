@@ -1,4 +1,5 @@
 """Offline tests using synthetic water bills and a stubbed transport."""
+from datetime import date
 import importlib.util
 from pathlib import Path
 import unittest
@@ -104,6 +105,43 @@ class WaterTests(unittest.IsolatedAsyncioTestCase):
             ("history", {**billing, "customercode": "001234", "year": 0}),
             ("detail", {**billing, "customerCodes": ["001234"], "costdate": 202611}),
         ])
+
+    async def test_calendar_preserves_zero_and_keeps_last_result_on_partial_failure(self):
+        previous = {"months": {"2026-11": {"days": [{"day": 2, "quantity": 0.64}]}}}
+        self.client.calendar_meter = "opaque-meter-id"
+        rows = [{"day": 1, "waterQuantity": 0, "ladder": 1},
+                {"day": 2, "waterQuantity": 0.06, "ladder": 2},
+                {"day": 4, "waterQuantity": 1},
+                {"day": 3, "waterQuantity": None}]
+        self.client.request = AsyncMock(side_effect=[
+            ["opaque-meter-id"], {"data": []}, {"data": []}, api.WaterError(),
+            {"data": rows, "dataLoadDate": "2026.12.03"},
+        ])
+        result = await self.client.refresh_calendar(date(2026, 12, 3), previous)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["month_status"], {"2026-11": "stale"})
+        self.assertEqual(result["months"]["2026-11"], previous["months"]["2026-11"])
+        self.assertEqual(result["months"]["2026-12"], {
+            "days": [{"day": 1, "quantity": 0, "ladder": 1},
+                     {"day": 2, "quantity": 0.06, "ladder": 2}],
+            "loaded_date": "2026-12-03",
+        })
+        self.assertNotIn("opaque-meter-id", str(result))
+        self.assertEqual(
+            [req.args[1]["billMonth"] for req in self.client.request.call_args_list[1:]],
+            ["202609", "202610", "202611", "202612"],
+        )
+
+    async def test_calendar_meter_failure_and_multiple_meters(self):
+        self.client.request = AsyncMock(side_effect=api.WaterAuthError)
+        self.assertEqual(
+            (await self.client.refresh_calendar(date(2026, 12, 3)))["status"], "unavailable",
+        )
+        self.client.request = AsyncMock(return_value=["first", "second"])
+        self.assertEqual(
+            (await self.client.refresh_calendar(date(2026, 12, 3)))["status"], "unsupported_meter",
+        )
+        self.client.request.assert_awaited_once()
 
     def test_missing_and_malformed_values_remain_unknown(self):
         bill = api.bill({

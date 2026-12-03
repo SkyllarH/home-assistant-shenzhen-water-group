@@ -2,7 +2,7 @@
 
 这是一个独立发布的非官方深圳水务集成。深圳水务客户端、会话转换工具及其相关代码基于 mintisan 的 Home Assistant Shenzhen Utilities 项目中的深圳水务实现。随项目保留上游版权声明及完整 [MIT 许可证](LICENSE)。继承的代码与本项目的改动列在 [NOTICE.md](NOTICE.md)。[上游 GitHub 仓库](https://github.com/mintisan/home-assistant-shenzhen-utilities)
 
-适用于当前使用「环水管家」会话的深圳水务集成。按 Home Assistant Core 2026.3 及后续版本的接口编写。HA 集成域名为 `shenzhen_water_group`，此源码版本为 `1.1.1`。
+适用于当前使用「环水管家」会话的深圳水务集成。按 Home Assistant Core 2026.3 及后续版本的接口编写。HA 集成域名为 `shenzhen_water_group`，此源码版本为 `1.2.0`。
 
 ## 安装与使用
 
@@ -14,6 +14,7 @@
 
 - 最近账期、账单合计、当前应缴、缴费状态、分项费用、历史欠款及违约金。
 - 账期用水量、抄表日期和行度（有效单表明细）、账单累计用量及历史账期统计。
+- 单表户号最近四个自然月的每日用水日历及最近日用水量。
 - 最近成功刷新、缺少明细的账期和历史账单数量。
 
 ## 发布与许可证
