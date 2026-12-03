@@ -1,105 +1,141 @@
-# 深圳水务使用指南
+# 深圳水务使用方法
 
-[安装与升级](#安装与升级) · [获取配置](#获取配置) · [仪表盘卡片](#仪表盘卡片) · [能源面板](#能源面板) · [常见问题](#常见问题)
+[返回项目 README](../README.md)
 
-## 安装与升级
+## 安装与更新
 
-| 方式 | 步骤 |
-| --- | --- |
-| HACS | 在「自定义仓库」添加 `SkyllarH/home-assistant-shenzhen-water-group`，类别选「集成」。下载或升级后重启 HA。 |
-| 手动安装 | 下载 [Release 源码包](https://github.com/SkyllarH/home-assistant-shenzhen-water-group/releases)，将整个 `custom_components/shenzhen_water_group` 目录复制到 HA 配置目录下的 `custom_components/`，然后重启。 |
+> **版本要求** · Home Assistant Core **2026.3 或更新版本**。
 
-已安装 `shenzhen_water_group` 的用户可以直接升级，原有配置和实体 ID 会沿用。早期完整 JSON 配置会自动迁移至六字段格式，缺少必要字段时 HA 会提示重新认证。
+### 方法一 · Marketplace 公开目录
 
-<details>
-<summary>从旧域名 shenzhen_water 迁移</summary>
+**待收录。** 收录后，可以在 **设置 → Marketplace** 搜索「深圳水务」。目前请使用自定义仓库或源码安装。
 
-先备份 HA 配置并停用旧集成，再添加 `shenzhen_water_group`。旧集成的配置、实体和 Recorder 统计需要分别处理。重新填写起算日期和起始表底，核对新集成能查到账单后，再更新能源面板和自动化里的实体引用。
+### 方法二 · Marketplace 或 HACS 自定义仓库
 
-</details>
+**当前可用。** 在 **设置 → Marketplace → 从链接添加** 中填入仓库地址。如果你的界面仍使用 HACS，打开 HACS 的「自定义仓库」，添加同一个地址。
 
-## 获取配置
+[![在 Home Assistant Marketplace 打开深圳水务自定义仓库](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=SkyllarH&repository=home-assistant-shenzhen-water-group&category=integration)
 
-1. 在运行微信的设备上开启 Surge 的 HTTP 捕获。
-2. 在「环水管家」打开 **用水日历**，选定户号和水表，等日用水图加载完成。
-3. 在 Surge 查找 `szgk.sz-water.com.cn` 下的 `GetWaterUsageCalendarWaterMeterV20` 或 `GetWaterUsageCalendarV20` 请求，导出 `.surgearchive`。
-4. 用 [配置提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/) 打开归档。也可以选同一请求的 `model.json` 和 `request.dump`，或粘贴原始请求头和请求体。已有账单抓包时，可用 [备用提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/water-session-backup.html)。
+1. 添加 `https://github.com/SkyllarH/home-assistant-shenzhen-water-group`，类别选「集成」。
+2. 选版本并下载安装，按 HA 提示重启。
+3. 以后通过相同入口或 HA 的「更新」页面升级。新版本发布后，可能要等一次更新检查才显示。
 
-| HA 表单字段 | 同一条请求中的来源 |
+### 方法三 · 下载源码手动安装
+
+1. 下载最新正式版的 **Source code (zip)** 并解压。[GitHub Releases](https://github.com/SkyllarH/home-assistant-shenzhen-water-group/releases/latest)
+2. 把整个 `custom_components/shenzhen_water_group` 目录复制到 HA 配置目录的 `custom_components/`。确认 `manifest.json` 位于 `custom_components/shenzhen_water_group/`。
+3. 重启 HA 后添加集成。手动升级时覆盖同一个目录，再重启。
+
+已安装 `shenzhen_water_group` 的用户可直接升级，原配置和实体 ID 会沿用。早期完整 JSON 配置会自动迁移。旧域名 `shenzhen_water` 则是独立集成，迁移时先备份，重新配置起算日期和表底，并核对能源面板与自动化的实体引用。
+
+## 配置
+
+### 添加户号
+
+先按下文取得六个配置值。在 **设置 → 设备与服务 → 添加集成** 搜索「深圳水务」，逐项填写。多个户号分别添加条目。
+
+[![打开 Home Assistant 并配置深圳水务](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=shenzhen_water_group)
+
+### 获取配置值
+
+从同一条深圳水务用水日历请求获取下表字段。填写户号时保留开头的零。
+
+| 配置 | 来源 |
 | --- | --- |
 | Utoken | 请求头 `Utoken` |
 | OpenId | 请求头 `OpenId` |
 | Tenant ID | 请求头 `tenantId` |
 | Channel | 请求头 `Channel` |
-| 户号 | 解码后的请求体 `customerCode`，保留开头的零 |
+| 户号 | 解码后的请求体 `customerCode` |
 | GUID | 解码后的请求体 `guid` |
 
-### 添加户号与更新会话
+#### 在 iOS 和 macOS 上用 Surge
 
-在 [Home Assistant 中添加深圳水务](https://my.home-assistant.io/redirect/config_flow_start/?domain=shenzhen_water_group)，填入提取的六个字段。多个户号分别添加。
+1. 在运行微信的设备上开启 Surge 的 HTTP 捕获，并确保微信流量经过 Surge。
+2. 打开 **环水管家 → 用水日历**，选择对应户号和水表，等每日用水图加载完成。
+3. 在 Surge 查找主机为 `szgk.sz-water.com.cn` 的 POST 请求。选择 `GetWaterUsageCalendarWaterMeterV20` 或 `GetWaterUsageCalendarV20`，导出完整的 `.surgearchive`。
+4. 在浏览器选择归档目录，逐项复制提取结果到 HA。页面也支持选同一请求的 `model.json` 和 `request.dump`，或直接粘贴请求头与请求体。[打开用水日历提取工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/)
 
-主动更新会话时，在 **设置 → 设备与服务 → 深圳水务** 的条目菜单中选「重新配置」。会话失效时按 HA 提示完成「重新认证」。这两个入口都使用原户号的新会话。更新会话成功后，原有实体和历史继续沿用。
+#### 备用方式 · 账单请求
 
-### 用水起算与刷新
+手里只有账单明细、最新账单或账户详情的捕获记录时，到备用工具导入。同一条请求需包含会话头、单户号和 GUID。[打开账单抓包备用工具](https://skyllarh.github.io/home-assistant-shenzhen-water-group/water-session-backup.html)
 
-| 选项 | 含义 |
+### 修改配置或更新微信会话
+
+在 **设置 → 设备与服务 → 深圳水务** 的条目菜单中选「重新配置」，更新同一户号的六项会话字段。HA 提示重新认证时，在对应表单填写新会话。改用另一个户号时，请另建配置条目。
+
+| 选项 | 用途 |
 | --- | --- |
-| 用水起算日期 | 日历和抄表包含起算日当天。账单以整月统计，例如 7 月 1 日起算纳入 7 月账期，7 月 15 日起算则从 8 月账期开始。 |
-| 起始水表读数 | 可填写起算时同一水表的实际表底。留空时使用起算范围内最早可确认连续的单表读数，实际覆盖日期可在「累积用水量」属性中查看。 |
-| 刷新间隔 | 默认每 6 小时刷新，也可以在设备页按「刷新深圳水务数据」。 |
-| 抄表明细补查期数 | 默认最多补查最近 60 期，减少期数只影响明细查询。 |
+| 用水起算日期 | 日历和抄表包含起算日当天。账单按整月统计，例如 7 月 15 日起算会从 8 月账期开始。 |
+| 起始水表读数 | 填写起算时同一水表的实际表底。留空时取起算范围内最早可确认连续的单表读数。实体属性会显示所用日期。 |
+| 刷新间隔 | 默认每 6 小时。可按设备页的「刷新深圳水务数据」立即更新。 |
+| 抄表明细补查期数 | 默认最多补查最近 60 期。修改只影响明细查询。 |
 
-更改用水起算日期后，卡片和实体按新范围显示。如果能源面板已经选了旧来源，切换到名称带新日期的来源。之前写入 Recorder 的记录仍可查询。
+## 在 Home Assistant 中查看数据
 
-## 仪表盘卡片
+| 实体 | 显示内容 |
+| --- | --- |
+| 本期账单合计 | 最新一期合计。属性包含历史账单、费用、抄表明细和日历数据。 |
+| 当前应缴、缴费状态 | 本期应缴金额和查询到的缴费状态。接口返回零元时显示 0。 |
+| 最近日用水量 | 日历最后一个有记录的单日值，属性显示该日期和统计状态。 |
+| 账单累计用水量、每日用水累计量 | 分别用账期和日历数据累计。每日实体需要启用每日统计。 |
+| 最近成功刷新 | 上次账单查询成功的时间，以及账单和统计诊断。 |
 
-在仪表盘卡片选择器中添加 **深圳水务 · Shenzhen Water**。单户号可自动识别，多户号可在卡片或可视化编辑器选择。
+### 深圳水务卡片
 
-最近一期的费用与抄表明细直接显示。历史账单在下方按起算日期折叠。每日用水图可切换最近四个自然月，点某一天可查看用水量与阶梯。零用量显示为 0，缺失日期显示为无记录。
+更新或安装后重启 HA 并刷新浏览器。打开 **编辑仪表盘 → 添加卡片**，选择 **深圳水务 · Shenzhen Water**。单户号自动识别，多户号可在卡片或编辑器里选择。
+
+顶部显示当前待缴、最近一期用水和水费。卡片直接列出最近一期的费用与抄表明细，下面是可切换月份的每日用水图和折叠的往期账单。点某一天可查看用水量及阶梯。
 
 <details>
-<summary>手动 YAML 配置</summary>
+<summary>使用 YAML 添加卡片</summary>
 
-单户号可以只填卡片类型：
+单户号可以自动识别账单实体：
 
 ```yaml
 type: custom:shenzhen-water-card
 ```
 
-要指定账号，将 `entity` 填为设备中「本期账单合计」的实际实体 ID。也可用 `refresh_entity` 指定「最近成功刷新」实体。旧脚本触发可视化编辑错误时，重启 HA 并刷新浏览器，再从卡片选择器添加，或使用兼容类型 `custom:shenzhen-water-dashboard`。
+若要固定户号，把 `entity` 填为对应设备的「本期账单合计」实体 ID。已添加的 `custom:shenzhen-water-dashboard` 也可继续使用。
 
 </details>
 
-## 能源面板
+### 能源面板补录往期用水
 
-到 **设置 → 仪表盘 → 能源 → 水** 添加来源。**同一户号只选一个用水来源**，避免重复统计。
+到 **设置 → 仪表盘 → 能源 → 水** 添加来源。**同一户号只选一个来源**，避免重复统计。
 
-| 想看什么 | 选择 | 时间范围 |
-| --- | --- | --- |
-| 按原日期看每天的记录 | **深圳水务 每日用水量** | 回补日历中起算日之后的历史日记录 |
-| 用普通实体跟踪日历累计变化 | **每日用水累计量** | 从 Recorder 首次采样后记录变化 |
-| 按账期回看历史 | **深圳水务 账期用水量** | 每期用量记在账期首日 |
-| 跟踪账单累计变化 | **账单累计用水量** | 从 Recorder 首次采样后记录变化 |
-| 跟踪同一水表的累计表底 | **水表行度** | 随符合条件的抄表记录更新 |
+| 来源 | 适合 |
+| --- | --- |
+| 深圳水务 每日用水量 | 按原日期查看历史日用水。先在集成配置开启「导入每日用水统计（m³）」。 |
+| 每日用水累计量 | 使用普通实体记录累计变化，从 Recorder 首次采样后开始。需要开启每日统计。 |
+| 深圳水务 账期用水量 | 按完整账期回补历史，每期用量记在账期首日。 |
+| 账单累计用水量 | 使用普通实体跟踪账单累计变化。 |
+| 水表行度 | 跟踪同一水表的累计表底。先在集成配置启用并确认读数为 m³。 |
 
-每日统计和水表行度默认关闭，历史账期统计默认开启。要使用前两项，在深圳水务集成的 **配置** 中启用「导入每日用水统计（m³）」。其中「最近日用水量」显示最近一个有记录的单日值，能源面板使用上表列出的累计实体或外部统计源。
-
-每日历史首次回补最近四个自然月。零用量照常写入，缺失日期跳过，当天结束后再导入当日记录。接口更正某天的用量时会重新计算累计值。关闭导入后停止写入，已有统计保留。启用水表行度前，需要确认户号对应单块水表，且抄表数值为累计 m³。
+每日统计首次回补最近四个自然月中符合起算日期的已结束天数。零值保留，缺报日期跳过。账单和日历的实际历史范围以接口返回为准。更改起算日期后，在能源面板选择带新日期的统计来源。
 
 ## 常见问题
 
-| 现象 | 处理方式 |
-| --- | --- |
-| 抓包没有可提取的请求 | 在用水日历明确选一个户号和水表，等日用水图加载，再导出包含请求体的归档。只有账单抓包时，使用备用工具。 |
-| 日历某天没有数据 | 看卡片的加载日期。接口可能延迟返回，空白日期与零用量分别显示。 |
-| 日历不可用但账单正常 | 日历与账单使用独立接口。目前日历支持单个可查询水表。 |
-| 找不到能源用水来源 | 先在「开发者工具 → 统计」检查是否已生成相应记录，并确认 Recorder 没有排除累计实体。外部统计可按「最近日用水量」属性中的 `statistic_id` 查找。 |
-| 账单暂不可用 | 看「最近成功刷新」；如需重新认证，从同一户号的最新请求提取配置。 |
+### 为什么在 Marketplace 搜不到深圳水务？
 
-「最近日用水量」的 `statistics_status` 可帮助排查每日统计：`disabled` 为未开启，`waiting` 为没有符合条件的已结束日期，`submitted` 为已提交 Recorder，`error` 为提交失败、等待后续刷新。
+目前通过自定义仓库分发。请用上面的自定义仓库入口，或下载源码手动安装。
 
-## 隐私与反馈
+### 为什么卡片提示没有可视化编辑器？
 
-提取页面在浏览器内处理请求文件。HA 将会话字段存于集成配置，并用它们向深圳水务查询。反馈时附 HA 版本、插件版本及相关报错，遮住令牌、户号、水表编号和地址。
+重启 HA、刷新浏览器后，从卡片选择器重新添加。若旧资源仍抢先加载，可以把 YAML 类型换成 `custom:shenzhen-water-dashboard`。
 
-[提交问题](https://github.com/SkyllarH/home-assistant-shenzhen-water-group/issues)
+### 为什么日历有空白，账单却正常？
+
+用水日历和账单分别查询。日历目前只读取对应单块可查询水表的户号，以卡片上的数据加载日期为准。空白表示暂无记录，0 表示接口返回零用量。
+
+### 为什么能源面板找不到每日用水？
+
+启用「导入每日用水统计（m³）」后，选择「深圳水务 每日用水量」或「每日用水累计量」。如果仍不可见，用「开发者工具 → 统计」和「最近日用水量」属性中的 `statistic_id` 核对。 `statistics_status` 为 `disabled` 时未启用，为 `waiting` 时暂无可导入日期，为 `submitted` 时已提交 Recorder，为 `error` 时等待下次重试。累计实体也需要由 Recorder 生成统计后才会进入选择器。
+
+## 数据如何流转
+
+1. 提取工具在浏览器中解析归档，配置字段由你填入自己的 HA 实例。
+2. 定时或手动刷新时，集成通过 HTTPS 直接查询深圳水务的账单、抄表和用水日历接口。
+3. HA 在本地更新实体和卡片，并按选项将日用水或账期数据写入 Recorder。
+
+反馈前请移除户号、令牌、表号、地址和其他个人信息。[隐私与数据存储](../README.md#隐私与数据存储)
