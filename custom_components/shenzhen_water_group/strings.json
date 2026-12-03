@@ -12,11 +12,11 @@
           "channel": "Channel",
           "customercode": "Water account number",
           "guid": "GUID",
-          "billing_start_date": "账单统计起始日期（可留空）",
+          "billing_start_date": "Water tracking start date (optional)",
           "starting_meter_reading": "起始水表读数（m³，可留空）"
         },
         "data_description": {
-          "billing_start_date": "如果起算当月只用了部分时间，建议选择该月 2 日或之后，账单将从下月整期计入。要让两项累计用水量对齐，起始水表读数还需填写首个纳入账期的上次抄表读数。"
+          "billing_start_date": "Daily usage and readings start on this date. Billing starts with the first complete month."
         }
       },
       "reauth_confirm": {
@@ -68,13 +68,13 @@
           "detail_periods": "补查抄表明细期数（1–60）",
           "enable_meter": "启用水表行度（已确认单表及单位为 m³）",
           "import_history": "导入历史账期用水统计",
-          "billing_start_date": "账单统计起始日期（可留空）",
+          "billing_start_date": "Water tracking start date (optional)",
           "starting_meter_reading": "起始水表读数（m³，可留空）",
           "import_daily": "Import daily water statistics (confirmed m³)"
         },
         "description": "起算日期和起始读数均可留空。月中日期从下一个账期月份起算。自动表底取能与最新读数连续核对的最早单表读数。",
         "data_description": {
-          "billing_start_date": "如果起算当月只用了部分时间，建议选择该月 2 日或之后，账单将从下月整期计入。要让两项累计用水量对齐，起始水表读数还需填写首个纳入账期的上次抄表读数。",
+          "billing_start_date": "Daily usage and readings start on this date. Billing starts with the first complete month.",
           "import_daily": "Enable after confirming the calendar unit is m³. Use one water source per account in Energy."
         }
       }

@@ -151,7 +151,11 @@
           metric.append(node("span", "", label), node("strong", "", value));
           metrics.append(metric);
         }
-        card.append(balance, metrics, this.calendar(attributes.calendar), this.bills(bills));
+        card.append(
+          balance, metrics, this.latestBill(latest),
+          this.calendar(attributes.calendar, attributes.billing_start_date),
+          this.bills(bills.slice(0, -1), attributes.billing_start_date),
+        );
       }
       const refreshed = refresh?.state || attributes.last_refresh;
       const device = this._hass.entities?.[selected]?.device_id;
@@ -185,7 +189,7 @@
       this.shadowRoot.replaceChildren(node("style", "", styles), card);
     }
 
-    calendar(calendar = {}) {
+    calendar(calendar = {}, startDate) {
       const panel = node("section", "panel trend");
       const heading = node("div", "section-head");
       heading.append(node("h3", "", "每日用水"));
@@ -197,6 +201,7 @@
           no_meter: "未查到可用水表",
           unsupported_meter: "此户号暂无法读取单表日历",
           partial: "暂时未获取到日历数据",
+          before_start: "尚未到起算日期",
         };
         panel.append(node("p", "muted", text[calendar.status] || "暂无每日用水记录"));
         return panel;
@@ -227,7 +232,8 @@
       const bars = node("div", "bars");
       const value = node("p", "muted");
       value.setAttribute("aria-live", "polite");
-      for (let day = 1; day <= days; day++) {
+      const firstDay = startDate?.slice(0, 7) === month ? Number(startDate.slice(8)) : 1;
+      for (let day = firstDay; day <= days; day++) {
         const row = rows.get(day);
         const group = node("button", "day");
         group.type = "button";
@@ -252,26 +258,40 @@
       return panel;
     }
 
-    bills(bills) {
+    latestBill(latest) {
+      const section = node("section", "panel");
+      section.append(node("h3", "", "最近一期账单明细"));
+      section.append(latest ? this.billRow(latest) : node("p", "muted", "起算范围内暂无账单"));
+      return section;
+    }
+
+    bills(bills, startDate) {
       const details = node("details", "panel");
       details.open = Boolean(this.detailsOpen);
       details.addEventListener("toggle", () => { this.detailsOpen = details.open; });
-      details.append(node("summary", "", `账单与抄表明细（${bills.length} 期）`));
-      for (const bill of [...bills].reverse()) {
-        const row = node("article", "bill");
-        row.append(node("h3", "", bill.month));
-        for (const [label, field, unit] of [
-          ["合计", "totalCost", "元"], ["用水", "cubicMeters", "m³"],
-          ["水费", "waterCost", "元"], ["污水处理费", "sewageCost", "元"],
-          ["垃圾处理费", "garbageCost", "元"], ["当前应缴", "due", "元"],
-        ]) row.append(node("p", "", `${label} · ${format(bill[field], unit)}`));
-        for (const reading of bill.readings || []) {
-          if (reading.current != null) row.append(node("p", "reading muted",
-            `${reading.currentDate || "抄表"} · ${format(reading.previous, "m³")} → ${format(reading.current, "m³")}`));
-        }
-        details.append(row);
-      }
+      const scope = startDate ? `自 ${startDate} 起` : "未设置起算日期";
+      details.append(node("summary", "", `历史账单 · ${scope}`));
+      if (!bills.length) details.append(node("p", "muted", "没有更早的账单"));
+      for (const bill of [...bills].reverse()) details.append(this.billRow(bill));
       return details;
+    }
+
+    billRow(bill) {
+      const row = node("article", "bill");
+      row.append(node("h3", "", bill.month));
+      for (const [label, field, unit] of [
+        ["合计", "totalCost", "元"], ["用水", "cubicMeters", "m³"],
+        ["水费", "waterCost", "元"], ["污水处理费", "sewageCost", "元"],
+        ["垃圾处理费", "garbageCost", "元"], ["当前待缴", "due", "元"],
+        ["历史欠款", "arrears", "元"], ["本期违约金", "lateFee", "元"],
+      ]) row.append(node("p", "", `${label} · ${format(bill[field], unit)}`));
+      for (const reading of bill.readings || []) {
+        if (reading.current == null) continue;
+        const value = format(reading.current, "m³");
+        const meter = reading.previous == null ? value : `${format(reading.previous, "m³")} → ${value}`;
+        row.append(node("p", "reading muted", `${reading.currentDate || "抄表"} · ${meter}`));
+      }
+      return row;
     }
   }
 

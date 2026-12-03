@@ -136,6 +136,27 @@ def bill(row):
     return result
 
 
+def billing_in_range(month, start_date):
+    """Include only full billing months from the selected date."""
+    return start_date is None or f"{month}-01" >= start_date
+
+
+def readings_in_range(readings, start_date):
+    if not start_date:
+        return readings
+    # Preserve unrecognized rows so an incomplete multi-meter bill never
+    # becomes eligible as a single-meter total after filtering.
+    return [
+        {
+            **reading,
+            **({"previousDate": None, "previous": None}
+               if (reading.get("previousDate") or "") < start_date else {}),
+        }
+        if (reading.get("currentDate") or "") >= start_date else {}
+        for reading in readings
+    ]
+
+
 def merge_bill(summary, update):
     """Prefer provided values and keep known fields when a response is partial."""
     return {
@@ -146,9 +167,10 @@ def merge_bill(summary, update):
 
 
 class WaterClient:
-    def __init__(self, session, config):
+    def __init__(self, session, config, *, start_date=None):
         self.session = session
         self.detail_periods = 60
+        self.start_date = start_date
         self.config = {**config, "headers": dict(config.get("headers", {}))}
         self.ctoken = None
         self.details = {}
@@ -204,7 +226,23 @@ class WaterClient:
     async def refresh_calendar(self, today, previous=None):
         """Read the current month and three preceding calendar months."""
         months = {}
-        previous_months = (previous or {}).get("months", {})
+        start_date = date.fromisoformat(self.start_date) if self.start_date else date.min
+        month_indices = range(today.year * 12 + today.month - 4, today.year * 12 + today.month)
+        requested = [
+            (year, index + 1)
+            for year, index in (divmod(value, 12) for value in month_indices)
+            if (year, index + 1) >= (start_date.year, start_date.month)
+        ]
+        if today < start_date or not requested:
+            return {"months": {}, "status": "before_start"}
+        requested_keys = {f"{year:04d}-{month:02d}" for year, month in requested}
+        previous_months = {
+            key: {**value, "days": [
+                row for row in value["days"] if f"{key}-{row['day']:02d}" >= start_date.isoformat()
+            ]}
+            for key, value in (previous or {}).get("months", {}).items()
+            if key in requested_keys
+        }
         statuses = {}
         params = {
             "channel": self.config["headers"]["channel"],
@@ -225,9 +263,7 @@ class WaterClient:
         if self.calendar_meter != meter:
             previous_months = {}
         self.calendar_meter = meter
-        for offset in reversed(range(4)):
-            year, month = divmod(today.year * 12 + today.month - 1 - offset, 12)
-            month += 1
+        for year, month in requested:
             key = f"{year:04d}-{month:02d}"
             try:
                 response = await self.request("calendar", {
@@ -244,7 +280,7 @@ class WaterClient:
                     value = number(row.get("waterQuantity"))
                     if type(day) is not int or not 1 <= day <= monthrange(year, month)[1]:
                         continue
-                    if value is None or value < 0 or date(year, month, day) > today:
+                    if value is None or value < 0 or not start_date <= date(year, month, day) <= today:
                         continue
                     ladder = row.get("ladder")
                     days[day] = {"day": day, "quantity": value,
@@ -278,11 +314,11 @@ class WaterClient:
             raise WaterError("账单列表格式异常")
         bills = {}
         for row in history:
-            if item := bill(row):
+            if (item := bill(row)) and billing_in_range(item["month"], self.start_date):
                 bills[item["month"]] = item
         history_count = len(bills)
         for row in latest:
-            if item := bill(row):
+            if (item := bill(row)) and billing_in_range(item["month"], self.start_date):
                 month = item["month"]
                 bills[month] = merge_bill(bills.get(month, item), item)
         missing = []
@@ -301,6 +337,7 @@ class WaterClient:
                 if detail is None:
                     raise WaterError("缺少抄表明细")
                 merged = merge_bill(summary, detail)
+                merged["readings"] = readings_in_range(merged["readings"], self.start_date)
                 self.details[month] = (summary, merged)
                 bills[month] = merged
             except WaterAuthError:
@@ -308,7 +345,10 @@ class WaterClient:
             except (WaterError, TypeError):
                 missing.append(month)
         data = {
-            "bills": [bills[month] for month in sorted(bills)],
+            "bills": [
+                {**bills[month], "readings": readings_in_range(bills[month]["readings"], self.start_date)}
+                for month in sorted(bills)
+            ],
             "partial": bool(missing),
             "history_bill_count": history_count,
         }

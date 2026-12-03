@@ -55,15 +55,16 @@ class WaterCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(hours=entry.options.get(REFRESH_HOURS, DEFAULT_REFRESH_HOURS)),
         )
         self.session_config = entry.data
-        self.client = WaterClient(async_get_clientsession(hass), entry.data)
+        self.start_date = entry.options.get(BILLING_START_DATE)
+        self.client = WaterClient(async_get_clientsession(hass), entry.data, start_date=self.start_date)
         self.client.detail_periods = entry.options.get(DETAIL_PERIODS, DEFAULT_DETAIL_PERIODS)
         self.entry = entry
         self.statistics = BillingStatistics(
-            hass, entry.entry_id, entry.options.get(BILLING_START_DATE),
+            hass, entry.entry_id, self.start_date,
             import_history=entry.options.get(IMPORT_HISTORY, DEFAULT_IMPORT_HISTORY),
         )
         self.daily_statistics = (
-            DailyWaterStatistics(hass, entry.entry_id) if entry.options.get(IMPORT_DAILY) else None
+            DailyWaterStatistics(hass, entry.entry_id, self.start_date) if entry.options.get(IMPORT_DAILY) else None
         )
         self.last_success = None
 
@@ -83,6 +84,7 @@ class WaterCoordinator(DataUpdateCoordinator):
             self.session_config = self.entry.data
         self.last_success = dt_util.utcnow()
         data["last_refresh"] = self.last_success.isoformat()
+        data["billing_start_date"] = self.start_date
         today = self.last_success.astimezone(SHENZHEN_TZ).date()
         data["calendar"] = await self.client.refresh_calendar(
             today,

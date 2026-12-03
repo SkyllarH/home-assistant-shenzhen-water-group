@@ -252,8 +252,7 @@ class WaterMeterSensor(WaterSensor):
     def __init__(self, entry, suffix="cumulative_meter"):
         super().__init__(entry, suffix)
 
-    @staticmethod
-    def valid_reading(bill):
+    def valid_reading(self, bill):
         readings = bill.get("readings", [])
         if len(readings) != 1:
             return {}
@@ -261,9 +260,11 @@ class WaterMeterSensor(WaterSensor):
         previous, current = reading.get("previous"), reading.get("current")
         previous_date, current_date = reading.get("previousDate"), reading.get("currentDate")
         if (
-            previous is None or current is None or not 0 <= previous <= current
-            or not previous_date or not current_date
-            or not previous_date < current_date <= dt_util.utcnow().astimezone(SHENZHEN_TZ).date().isoformat()
+            current is None or current < 0 or not current_date
+            or current_date > dt_util.utcnow().astimezone(SHENZHEN_TZ).date().isoformat()
+            or (previous is None and not self.coordinator.data.get("billing_start_date"))
+            or (previous is not None and (not previous_date or not 0 <= previous <= current
+                                         or previous_date >= current_date))
         ):
             return {}
         return reading
@@ -331,6 +332,8 @@ class WaterUsageSinceStartSensor(WaterMeterSensor):
             ):
                 break
             start = older
+        if start.get("previous") is None:
+            return start["current"], start["currentDate"]
         return start["previous"], start["previousDate"]
 
     @property

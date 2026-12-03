@@ -143,6 +143,36 @@ class WaterTests(unittest.IsolatedAsyncioTestCase):
         )
         self.client.request.assert_awaited_once()
 
+    async def test_cutoff_keeps_full_billing_months_and_trims_old_meter_values(self):
+        client = api.WaterClient(None, api.configuration(self.fields), start_date="2026-10-15")
+        client.request = AsyncMock(side_effect=[
+            {"token": "test"}, [self.summary], [{"costDate": "202609"}, {"costDate": "202610"}],
+            [{"costDate": "202611", "meterWaterUses": [self.meter]}],
+        ])
+        result = await client.refresh()
+        self.assertEqual(result["history_bill_count"], 0)
+        self.assertEqual([row["month"] for row in result["bills"]], ["2026-11"])
+        reading = result["bills"][0]["readings"][0]
+        self.assertIsNone(reading["previousDate"])
+        self.assertIsNone(reading["previous"])
+        self.assertEqual(reading["currentDate"], "2026-11-01")
+        self.assertEqual([call.args[0] for call in client.request.call_args_list],
+                         ["token", "latest", "history", "detail"])
+
+    async def test_calendar_cutoff_includes_start_day_and_ignores_earlier_months(self):
+        client = api.WaterClient(None, api.configuration(self.fields), start_date="2026-12-02")
+        client.request = AsyncMock(side_effect=[
+            ["test-meter"], {"data": [
+                {"day": 1, "waterQuantity": 10},
+                {"day": 2, "waterQuantity": 0},
+                {"day": 3, "waterQuantity": 2},
+            ]},
+        ])
+        result = await client.refresh_calendar(date(2026, 12, 3))
+        self.assertEqual(list(result["months"]), ["2026-12"])
+        self.assertEqual([row["day"] for row in result["months"]["2026-12"]["days"]], [2, 3])
+        self.assertEqual(client.request.await_count, 2)
+
     def test_missing_and_malformed_values_remain_unknown(self):
         bill = api.bill({
             "costDate": "202611", "needpay": "", "waterAmount": True,

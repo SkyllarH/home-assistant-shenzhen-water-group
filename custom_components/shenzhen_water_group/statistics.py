@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util.unit_conversion import VolumeConverter
 
+from .api import billing_in_range
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ class BillingStatistics:
         # Monthly records are assigned to the first day of their billing month.
         return {
             month: volume for month, volume in (self.volumes or {}).items()
-            if not self.start_date or month + "-01" >= self.start_date
+            if billing_in_range(month, self.start_date)
         }
 
     @property
@@ -60,10 +61,11 @@ class BillingStatistics:
         try:
             if self.volumes is None:
                 self.volumes = await self.store.async_load() or {}
-            volumes = dict(self.volumes)
+            volumes = self.selected_volumes
             for bill in bills:
                 volume = bill.get("cubicMeters")
-                if volume is not None and isfinite(volume) and volume >= 0:
+                if (billing_in_range(bill["month"], self.start_date)
+                    and volume is not None and isfinite(volume) and volume >= 0):
                     volumes[bill["month"]] = volume
             if volumes != self.volumes:
                 await self.store.async_save(volumes)
@@ -99,9 +101,12 @@ class BillingStatistics:
 class DailyWaterStatistics:
     """Keep known calendar days and resubmit totals when the service revises them."""
 
-    def __init__(self, hass, entry_id):
+    def __init__(self, hass, entry_id, start_date=None):
         self.hass = hass
+        self.start_date = start_date
         self.statistic_id = f"{DOMAIN}:daily_water_{entry_id.lower()}"
+        if start_date:
+            self.statistic_id += "_" + start_date.replace("-", "")
         self.store = Store(hass, 1, f"{DOMAIN}.daily_water.{entry_id}")
         self.volumes = None
         self.submitted = None
@@ -110,11 +115,14 @@ class DailyWaterStatistics:
         try:
             if self.volumes is None:
                 self.volumes = await self.store.async_load() or {}
-            volumes = dict(self.volumes)
+            volumes = {
+                day: volume for day, volume in self.volumes.items()
+                if self.start_date is None or day >= self.start_date
+            }
             for month, data in calendar.get("months", {}).items():
                 for row in data["days"]:
                     day = f"{month}-{row['day']:02d}"
-                    if day < today:
+                    if day < today and (self.start_date is None or day >= self.start_date):
                         volumes[day] = row["quantity"]
             if volumes != self.volumes:
                 await self.store.async_save(volumes)
@@ -127,7 +135,10 @@ class DailyWaterStatistics:
                     {
                         "statistic_id": self.statistic_id,
                         "source": DOMAIN,
-                        "name": "深圳水务 每日用水量",
+                        "name": (
+                            f"深圳水务 每日用水量（自 {self.start_date}）"
+                            if self.start_date else "深圳水务 每日用水量"
+                        ),
                         "unit_of_measurement": UnitOfVolume.CUBIC_METERS,
                         "unit_class": VolumeConverter.UNIT_CLASS,
                         "has_sum": True,
