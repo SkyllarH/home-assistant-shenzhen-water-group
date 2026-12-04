@@ -1,4 +1,4 @@
-# Home Assistant 深圳水务集成
+# 深圳水务 · Home Assistant 集成
 
 在 Home Assistant 查询「环水管家」水费账单、查看每日用水和抄表记录，并把用水量补录到能源面板。
 
