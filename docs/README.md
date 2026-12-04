@@ -1,18 +1,21 @@
-# 深圳水务使用方法
+# 深圳水务使用指南
 
-[返回项目 README](../README.md)
+[返回项目首页](../README.md)
+
+- [安装与更新](#安装与更新)
+- [账户配置](#账户配置)
+- [设备与仪表盘](#设备与仪表盘)
+- [能源面板](#能源面板补录往期用水)
+- [常见问题](#常见问题)
+- [数据如何流转](#数据如何流转)
 
 ## 安装与更新
 
-> **版本要求** · Home Assistant Core **2026.3 或更新版本**。
+当前版本需要 **Home Assistant Core 2026.3.0 或更新版本**。
 
-### 方法一 · Marketplace 公开目录
+### Marketplace 或 HACS 自定义仓库
 
-**待收录。** 收录后，可以在 **设置 → Marketplace** 搜索「深圳水务」。目前请使用自定义仓库或源码安装。
-
-### 方法二 · Marketplace 或 HACS 自定义仓库
-
-**当前可用。** 在 **设置 → Marketplace → 从链接添加** 中填入仓库地址。如果你的界面仍使用 HACS，打开 HACS 的「自定义仓库」，添加同一个地址。
+在 **设置 → Marketplace → 从链接添加** 中填入仓库地址。如果你的界面仍使用 HACS，打开 HACS 的「自定义仓库」，添加同一个地址。
 
 [![在 Home Assistant Marketplace 打开深圳水务自定义仓库](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=SkyllarH&repository=home-assistant-shenzhen-water-group&category=integration)
 
@@ -20,7 +23,7 @@
 2. 选版本并下载安装，按 HA 提示重启。
 3. 以后通过相同入口或 HA 的「更新」页面升级。新版本发布后，可能要等一次更新检查才显示。
 
-### 方法三 · 下载源码手动安装
+### 手动安装
 
 1. 下载最新正式版的 **Source code (zip)** 并解压。[GitHub Releases](https://github.com/SkyllarH/home-assistant-shenzhen-water-group/releases/latest)
 2. 把整个 `custom_components/shenzhen_water_group` 目录复制到 HA 配置目录的 `custom_components/`。确认 `manifest.json` 位于 `custom_components/shenzhen_water_group/`。
@@ -28,7 +31,7 @@
 
 已安装 `shenzhen_water_group` 的用户可直接升级，原配置和实体 ID 会沿用。早期完整 JSON 配置会自动迁移。旧域名 `shenzhen_water` 则是独立集成，迁移时先备份，重新配置起算日期和表底，并核对能源面板与自动化的实体引用。
 
-## 配置
+## 账户配置
 
 ### 添加户号
 
@@ -71,7 +74,7 @@
 | 刷新间隔 | 默认每 6 小时。可按设备页的「刷新深圳水务数据」立即更新。 |
 | 抄表明细补查期数 | 默认最多补查最近 60 期。修改只影响明细查询。 |
 
-## 在 Home Assistant 中查看数据
+## 设备与仪表盘
 
 | 实体 | 显示内容 |
 | --- | --- |
@@ -100,7 +103,7 @@ type: custom:shenzhen-water-card
 
 </details>
 
-### 能源面板补录往期用水
+## 能源面板补录往期用水
 
 到 **设置 → 仪表盘 → 能源 → 水** 添加来源。**同一户号只选一个来源**，避免重复统计。
 
@@ -115,6 +118,10 @@ type: custom:shenzhen-water-card
 每日统计首次回补最近四个自然月中符合起算日期的已结束天数。零值保留，缺报日期跳过。账单和日历的实际历史范围以接口返回为准。更改起算日期后，在能源面板选择带新日期的统计来源。
 
 ## 常见问题
+
+### 为什么 Home Assistant 提示重新认证？
+
+从「环水管家」重新打开对应户号的用水日历，使用同一条新请求提取会话字段，再按 HA 提示更新。[查看会话更新步骤](#修改配置或更新微信会话)。
 
 ### 为什么在 Marketplace 搜不到深圳水务？
 
